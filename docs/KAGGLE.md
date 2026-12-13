@@ -14,8 +14,8 @@ Upload a Kaggle Dataset containing:
 - `packclean-*.bin` + `packclean.meta.json` (from `scripts/pack_corpus.py`, decontaminated + doc-shuffled) — ~36MB, trivial for a Dataset
 
 The tokenizer needs **no upload**: `code_bpe_v2_16k.json` is bundled in the
-repo package (`nexai/data/`), so in the notebook it's just
-`from nexai import load_bundled_tokenizer` after `pip install -e .`.
+repo package (`oxlm/data/`), so in the notebook it's just
+`from oxlm import load_bundled_tokenizer` after `pip install -e .`.
 
 ## 2. Notebook setup (GPU accelerator on, internet optional)
 
@@ -33,7 +33,7 @@ extra would pull a CPU/default wheel and break CUDA).
 
 ```bash
 !git clone https://github.com/james3124/NexAi.git
-%cd NexAi
+%cd Oxlm
 # packed shards + tokenizer uploaded as a Kaggle Dataset appear under /kaggle/input/<dataset>/
 !ls /kaggle/input/
 ```
@@ -41,7 +41,7 @@ extra would pull a CPU/default wheel and break CUDA).
 ## 4. Smoke test on GPU (2 steps, ~1 min)
 
 ```bash
-!OMP_NUM_THREADS=4 python -u -m nexai.train \
+!OMP_NUM_THREADS=4 python -u -m oxlm.train \
     --data-bin /kaggle/input/<dataset>/packclean.meta.json \
     --tokenizer bpe --tokenizer-path /kaggle/input/<dataset>/code_bpe_v2_16k.json \
     --steps 2 --batch-size 16 --block-size 1024 \
@@ -61,7 +61,7 @@ native bf16 tensor cores), gradient checkpointing on if OOM (add via config
 later if needed), periodic saves so a session timeout loses ≤250 steps.
 
 ```bash
-!python -u -m nexai.train \
+!python -u -m oxlm.train \
     --data-bin /kaggle/input/<dataset>/packclean.meta.json \
     --tokenizer bpe --tokenizer-path /kaggle/input/<dataset>/code_bpe_v2_16k.json \
     --steps 2800 --batch-size 32 --block-size 1024 \

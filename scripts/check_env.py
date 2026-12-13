@@ -27,7 +27,7 @@ def main():
 
     # Real forward+backward smoke test on the detected device.
     sys.path.insert(0, ".")
-    from nexai.model import GPT, GPTConfig
+    from oxlm.model import GPT, GPTConfig
 
     cfg = GPTConfig(vocab_size=65, block_size=32, n_layer=2, n_head=2, n_embd=64, dropout=0.0)
     model = GPT(cfg).to(device)
@@ -38,7 +38,7 @@ def main():
     assert logits.shape == (2, 32, 65), logits.shape
     assert torch.isfinite(loss), "loss is not finite"
     print(f"model  : {n:,} params | forward/backward OK | loss={loss.item():.3f}")
-    print("\nALL CHECKS PASSED — you can run:  python -m nexai.train --steps 200")
+    print("\nALL CHECKS PASSED — you can run:  python -m oxlm.train --steps 200")
     return 0 if ok else 1
 
 

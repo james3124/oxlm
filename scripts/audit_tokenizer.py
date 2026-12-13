@@ -14,7 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, ".")
-from nexai.tokenizers import load_tokenizer_file
+from oxlm.tokenizers import load_tokenizer_file
 
 
 def main():

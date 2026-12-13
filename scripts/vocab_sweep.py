@@ -31,8 +31,8 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, ".")
-from nexai.tokenizer_bpe import BPETokenizer
-from nexai.tokenizer_v3 import BPETokenizerV3
+from oxlm.tokenizer_bpe import BPETokenizer
+from oxlm.tokenizer_v3 import BPETokenizerV3
 
 
 def split_lines(text: str):
@@ -76,7 +76,7 @@ def proxy_bpb(tok_path: Path, input_path: str, steps: int, val_bytes_per_token: 
     py = ".venv/bin/python" if Path(".venv/bin/python").exists() else sys.executable
     with tempfile.TemporaryDirectory() as d:
         ckpt = str(Path(d) / "m.pt")
-        cmd = [py, "-m", "nexai.train", "--data", input_path, "--tokenizer", "bpe",
+        cmd = [py, "-m", "oxlm.train", "--data", input_path, "--tokenizer", "bpe",
                "--tokenizer-path", str(tok_path), "--steps", str(steps),
                "--out", ckpt]
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)

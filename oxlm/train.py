@@ -2,15 +2,15 @@
 
 Examples:
   # Smoke test: ~2 minutes on CPU, proves the whole loop
-  python -m nexai.train --data data/sample.txt --steps 200 --out checkpoints/tiny.pt
+  python -m oxlm.train --data data/sample.txt --steps 200 --out checkpoints/tiny.pt
 
   # Real tiny-Shakespeare run (scripts/download_tinyshakespeare.py first)
-  python -m nexai.train --data data/tinyshakespeare.txt --steps 5000 \
+  python -m oxlm.train --data data/tinyshakespeare.txt --steps 5000 \
       --out checkpoints/shakespeare.pt
 
   # Override anything from configs/tiny.json on the flag line, e.g. --n-layer 6
   # Phase 2: train with our BPE tokenizer instead of char-level
-  python -m nexai.train --data data/tinyshakespeare.txt --tokenizer bpe \
+  python -m oxlm.train --data data/tinyshakespeare.txt --tokenizer bpe \
       --tokenizer-path tokenizer/shakespeare_bpe.json --steps 5000
 """
 from __future__ import annotations

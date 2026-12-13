@@ -1,4 +1,4 @@
-"""NexAi — build your own LLM, starting small.
+"""Oxlm — build your own LLM, starting small.
 
 Lazy imports: the tokenizer is pure stdlib and must work before
 PyTorch is installed, so GPT is only imported on demand.
@@ -25,4 +25,4 @@ def __getattr__(name):
     if name in ("GPT", "GPTConfig"):
         from .model import GPT, GPTConfig
         return {"GPT": GPT, "GPTConfig": GPTConfig}[name]
-    raise AttributeError(f"module 'nexai' has no attribute {name!r}")
+    raise AttributeError(f"module 'oxlm' has no attribute {name!r}")

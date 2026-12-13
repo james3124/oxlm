@@ -3,8 +3,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nexai-llm"
-version = "0.1.0"
+name = "oxlm"
+version = "0.1.1"
 authors = [{ name = "james3124" }]
 description = "Build your own LLM — from-scratch GPT, byte-level BPE tokenizers (v2/v3), and a Rust code corpus"
 readme = "README.md"
@@ -24,7 +24,7 @@ Homepage = "https://github.com/james3124/NexAi"
 Repository = "https://github.com/james3124/NexAi"
 
 [tool.setuptools.packages.find]
-include = ["nexai*"]
+include = ["oxlm*"]
 
 [tool.setuptools.package-data]
-nexai = ["data/*.json"]
+oxlm = ["data/*.json"]

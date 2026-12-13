@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, ".")
 from build_rust_corpus import deterministic_order
-from nexai.tokenizers import load_tokenizer_file
+from oxlm.tokenizers import load_tokenizer_file
 
 
 def pack_corpus(corpus_dir: Path, tokenizer_path: Path, out_prefix: Path,

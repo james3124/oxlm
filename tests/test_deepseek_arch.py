@@ -8,7 +8,7 @@ import unittest
 import torch
 import torch.nn.functional as F
 
-from nexai.model import GPT, GPTConfig, MoE
+from oxlm.model import GPT, GPTConfig, MoE
 
 
 def mk(vocab=32, **kw):

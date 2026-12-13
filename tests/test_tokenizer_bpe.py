@@ -1,7 +1,7 @@
 """Pure-stdlib tests (no torch needed):  python3 -m unittest tests.test_tokenizer_bpe -v"""
 import unittest
 
-from nexai.tokenizer_bpe import (DEFAULT_SPECIALS, NAMED_SPECIALS,
+from oxlm.tokenizer_bpe import (DEFAULT_SPECIALS, NAMED_SPECIALS,
                                  BPETokenizer, pretokenize)
 
 TEXT = ("the quick brown fox jumps over the lazy dog. " * 20

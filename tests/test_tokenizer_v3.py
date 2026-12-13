@@ -2,8 +2,8 @@
 import re
 import unittest
 
-from nexai.tokenizer_bpe import _merge_ids
-from nexai.tokenizer_v3 import BPETokenizerV3, split_paragraphs
+from oxlm.tokenizer_bpe import _merge_ids
+from oxlm.tokenizer_v3 import BPETokenizerV3, split_paragraphs
 
 ONE_SPECIAL = ["<|endoftext|>"]
 
@@ -156,7 +156,7 @@ class TestV3PersistenceAndSafety(unittest.TestCase):
         self.assertEqual(tok2.encode("the cat sat"), self.tok.encode("the cat sat"))
 
     def test_factory_dispatch(self):
-        from nexai.tokenizers import tokenizer_from_dict
+        from oxlm.tokenizers import tokenizer_from_dict
         tok2 = tokenizer_from_dict(self.tok.to_dict())
         self.assertIsInstance(tok2, BPETokenizerV3)
 

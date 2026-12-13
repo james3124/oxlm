@@ -1,6 +1,6 @@
 # Build Your Own LLM — Execution Plan
 
-**Workspace:** `/home/Project/NexAi` (currently empty — greenfield)
+**Workspace:** `/home/Project/Oxlm` (currently empty — greenfield)
 **Goal:** Train, fine-tune, evaluate, and serve your own LLM, in stages you can actually finish solo.
 
 > **Mission (long-term): a coding AI.** Every phase decision below is filtered for that end-state:
@@ -49,7 +49,7 @@ Rule of thumb: `training FLOPs ≈ 6 × params × tokens`. Undertrain a big mode
 - [ ] Repo layout (create now, fill in later):
 
 ```
-NexAi/
+Oxlm/
 ├── data/            # raw + processed datasets (gitignored)
 ├── tokenizer/       # BPE training + vocab files
 ├── model/           # architecture code

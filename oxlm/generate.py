@@ -1,7 +1,7 @@
-"""Generate text from a checkpoint saved by nexai.train.
+"""Generate text from a checkpoint saved by oxlm.train.
 
-  python -m nexai.generate --checkpoint checkpoints/tiny.pt --prompt "ROMEO:"
-  python -m nexai.generate --checkpoint checkpoints/tiny.pt --tokens 500 --temperature 0.9
+  python -m oxlm.generate --checkpoint checkpoints/tiny.pt --prompt "ROMEO:"
+  python -m oxlm.generate --checkpoint checkpoints/tiny.pt --tokens 500 --temperature 0.9
 """
 from __future__ import annotations
 

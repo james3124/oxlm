@@ -10,7 +10,7 @@ import argparse
 import sys
 
 sys.path.insert(0, ".")
-from nexai.tokenizers import load_tokenizer_file
+from oxlm.tokenizers import load_tokenizer_file
 
 
 def show(tok, s):

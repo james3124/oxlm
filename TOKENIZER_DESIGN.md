@@ -1,7 +1,7 @@
 # Tokenizer Design — Research Notes & Our v2 Spec
 
 _Sources gathered 2026-12-13. This doc records what frontier tokenizers do,
-how it compares to our implemented tokenizer (`nexai/tokenizer_bpe.py`), and
+how it compares to our implemented tokenizer (`oxlm/tokenizer_bpe.py`), and
 the concrete v2 upgrades we apply before the first real training run._
 
 ## TL;DR
@@ -153,7 +153,7 @@ model) — framing code inserts control IDs, data stays bytes.
    as `tokenizer/shakespeare_bpe_v1.json` for comparison; compare
    compression + digit segmentation (`2026` vs `2031`) in the audit.
 
-## v3 — implemented (`nexai/tokenizer_v3.py`)
+## v3 — implemented (`oxlm/tokenizer_v3.py`)
 
 The two deferred experiments are now implemented as one event-based tokenizer:
 
@@ -183,7 +183,7 @@ The two deferred experiments are now implemented as one event-based tokenizer:
 Usage:
 `python3 scripts/train_tokenizer.py --version 3 --input data/tinyshakespeare.txt --vocab-size 4000 --out tokenizer/shakespeare_bpe_v3.json`
 (flags: `--picky-threshold`, `--no-picky`, `--no-superwords`, `--stage1-fraction`).
-`--tokenizer bpe` in `nexai.train` auto-detects v2 vs v3 files. Tests:
+`--tokenizer bpe` in `oxlm.train` auto-detects v2 vs v3 files. Tests:
 `tests/test_tokenizer_v3.py` (12 tests, pure stdlib).
 
 Measured on tiny Shakespeare (1,115,394 chars, effective vocab 4000 each):

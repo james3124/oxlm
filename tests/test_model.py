@@ -3,9 +3,9 @@ import unittest
 
 import torch
 
-from nexai.model import GPT, GPTConfig
-from nexai.tokenizer_char import CharTokenizer
-from nexai.utils import get_lr
+from oxlm.model import GPT, GPTConfig
+from oxlm.tokenizer_char import CharTokenizer
+from oxlm.utils import get_lr
 
 
 def small_model(vocab=20, **kw):

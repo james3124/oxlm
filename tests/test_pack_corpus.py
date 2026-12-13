@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "scripts")
-from nexai.tokenizer_bpe import BPETokenizer
+from oxlm.tokenizer_bpe import BPETokenizer
 from pack_corpus import pack_corpus, verify
 
 

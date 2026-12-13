@@ -42,11 +42,11 @@ Tests: `tests/test_build_rust_corpus.py` (8 tests, pure stdlib).
 
 - **Full build done** (40/20/20MB quotas): 5,482 docs, 65.7MB → near-dedup (bottom-k MinHash, k=64, J≥0.8) dropped 208 docs (cargo 73 — mostly per-arch `linux-raw-sys` copies; docs 133; rustdoc_src 2) → `data/code_corpus_dedup/` 5,274 docs, ~63MB.
 - **Near-dedup caveat:** greedy keep-first in manifest order; threshold 0.8 on estimated Jaccard.
-- **Code tokenizer v1 trained:** v2 BPE 8k vocab on a 3MB sample (1.5MB cargo + 1MB rustdoc_src + 0.5MB docs, hash-ordered) in 21s with the memory-safe heap trainer (batched pushes + periodic heap rebuild — the original per-update-push heap OOM-killed the 3.7GB device on an 11MB sample). In-sample 3.49 chars/token; **held-out code 2.68–3.12 chars/token vs Shakespeare tokenizer's 1.47–1.57** (~2× fewer tokens). Bundled in the package at `nexai/data/code_bpe_v2_8k.json` (bundled default).
+- **Code tokenizer v1 trained:** v2 BPE 8k vocab on a 3MB sample (1.5MB cargo + 1MB rustdoc_src + 0.5MB docs, hash-ordered) in 21s with the memory-safe heap trainer (batched pushes + periodic heap rebuild — the original per-update-push heap OOM-killed the 3.7GB device on an 11MB sample). In-sample 3.49 chars/token; **held-out code 2.68–3.12 chars/token vs Shakespeare tokenizer's 1.47–1.57** (~2× fewer tokens). Bundled in the package at `oxlm/data/code_bpe_v2_8k.json` (bundled default).
 
 ## Status update 2 (16k tokenizer + packing + trainer support)
 
-- **Code tokenizer 16k trained** (v2 BPE, 15MB sample, 90s): in-sample 3.61 chars/token; **held-out** cargo 3.45 / rustdoc_src 2.93 / rust_docs 3.45 chars/token vs 8k's 3.17/2.67/3.05 and Shakespeare-4k's 1.56/1.49/1.71. Bundled as package default (`nexai/data/code_bpe_v2_16k.json`).
+- **Code tokenizer 16k trained** (v2 BPE, 15MB sample, 90s): in-sample 3.61 chars/token; **held-out** cargo 3.45 / rustdoc_src 2.93 / rust_docs 3.45 chars/token vs 8k's 3.17/2.67/3.05 and Shakespeare-4k's 1.56/1.49/1.71. Bundled as package default (`oxlm/data/code_bpe_v2_16k.json`).
 - **Packed:** `data/code_corpus_dedup/pack-*.bin` via `scripts/pack_corpus.py` — 5,274 docs → **18,464,768 tokens**, 5 uint16 shards (~36MB), EOS after every doc, verify passes.
 - **`train.py` now supports** `--data-bin <pack.meta.json>` (vocab-checked against `--tokenizer-path`), `--threads N`, and `--save-every N` periodic checkpointing. Smoke-verified: 2 steps on packed data, loss 9.72→9.62, checkpoints at steps 1 and 2.
 - **Model-sizing warning:** at d_embd=128, vocab-16k embeddings are 2.05M of the 2.89M total params (71%). Before a real code pretrain, widen d_embd (384–512+) or drop vocab — don't train the toy width with a 16k vocab.

@@ -55,9 +55,9 @@ def tokenizer_from_checkpoint(saved: dict):
 def load_tokenizer(source: str):
     """Load a tokenizer by local path OR Hugging Face repo id.
 
-    >>> from nexai import load_tokenizer
+    >>> from oxlm import load_tokenizer
     >>> tok = load_tokenizer("tokenizer/code_bpe_v2_16k.json")   # local file
-    >>> tok = load_tokenizer("nexai/code-bpe-16k")               # HF Hub (needs: pip install nexai[hub])
+    >>> tok = load_tokenizer("oxlm/code-bpe-16k")               # HF Hub (needs: pip install oxlm[hub])
     >>> ids = tok.encode("fn main() { println!(\\"hi\\"); }")
     >>> text = tok.decode(ids)
     """
@@ -69,22 +69,22 @@ def load_tokenizer(source: str):
     except ImportError as e:
         raise RuntimeError(
             f"{source!r} is not a local file, and huggingface_hub is not installed. "
-            "Install the hub extra (`pip install nexai[hub]`) to load tokenizers by repo id."
+            "Install the hub extra (`pip install oxlm[hub]`) to load tokenizers by repo id."
         ) from e
     local = hf_hub_download(repo_id=source, filename="tokenizer.json")
     return load_tokenizer_file(local)
 
 
 def load_bundled_tokenizer(name: str | None = None):
-    """Load a tokenizer JSON bundled inside the installed package (nexai/data/).
+    """Load a tokenizer JSON bundled inside the installed package (oxlm/data/).
 
-    >>> from nexai import load_bundled_tokenizer
+    >>> from oxlm import load_bundled_tokenizer
     >>> tok = load_bundled_tokenizer()            # code tokenizer if present, else Shakespeare v3 demo
     >>> tok = load_bundled_tokenizer("shakespeare_bpe_v3")
     """
     from importlib.resources import files
 
-    data_dir = files("nexai") / "data"
+    data_dir = files("oxlm") / "data"
     if name:
         filename = name if name.endswith(".json") else f"{name}.json"
     else:

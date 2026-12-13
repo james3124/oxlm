@@ -26,9 +26,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, ".")
-from nexai.tokenizer_bpe import BPETokenizer
-from nexai.tokenizer_v3 import BPETokenizerV3
-from nexai.tokenizers import load_tokenizer_file
+from oxlm.tokenizer_bpe import BPETokenizer
+from oxlm.tokenizer_v3 import BPETokenizerV3
+from oxlm.tokenizers import load_tokenizer_file
 
 
 def main():
