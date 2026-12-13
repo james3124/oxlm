@@ -32,7 +32,7 @@ extra would pull a CPU/default wheel and break CUDA).
 ## 3. Get the code + data
 
 ```bash
-!git clone https://github.com/james3124/NexAi.git
+!git clone https://github.com/james3124/oxlm.git
 %cd Oxlm
 # packed shards + tokenizer uploaded as a Kaggle Dataset appear under /kaggle/input/<dataset>/
 !ls /kaggle/input/

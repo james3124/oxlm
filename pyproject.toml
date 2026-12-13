@@ -20,8 +20,8 @@ hub = ["huggingface_hub"]
 dev = ["pytest"]
 
 [project.urls]
-Homepage = "https://github.com/james3124/NexAi"
-Repository = "https://github.com/james3124/NexAi"
+Homepage = "https://github.com/james3124/oxlm"
+Repository = "https://github.com/james3124/oxlm"
 
 [tool.setuptools.packages.find]
 include = ["oxlm*"]
