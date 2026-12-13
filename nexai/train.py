@@ -47,6 +47,8 @@ def parse_args():
                         "(overrides --data; still needs --tokenizer bpe --tokenizer-path)")
     p.add_argument("--threads", type=int, default=0,
                    help="torch CPU threads (0 = auto). Use 1-2 on hot/throttled devices.")
+    p.add_argument("--amp-dtype", default="bf16", choices=["bf16", "fp16"],
+                   help="CUDA autocast dtype: bf16 (Ampere+), fp16 (e.g. Kaggle T4)")
     p.add_argument("--save-every", type=int, default=0,
                    help="checkpoint to --out every N steps (0 = only at end). "
                         "A killed run then loses at most N steps of work.")
@@ -203,7 +205,8 @@ def main():
         if step == args.steps:
             break
         x, y = get_batch(train_data, cfg.block_size, batch_size, device)
-        with torch.autocast(device_type="cuda", dtype=torch.bfloat16) if device == "cuda" \
+        amp_dtype = torch.bfloat16 if args.amp_dtype == "bf16" else torch.float16
+        with torch.autocast(device_type="cuda", dtype=amp_dtype) if device == "cuda" \
                 else torch.autocast(device_type="cpu", enabled=False):
             _, loss = model(x, y)
         opt.zero_grad(set_to_none=True)

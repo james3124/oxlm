@@ -1,0 +1,90 @@
+# Training on Kaggle (GPU)
+
+Our code already supports CUDA (`--device auto` → CUDA when present, autocast,
+batches moved to device). Kaggle gives free T4-class GPUs — enough for the
+Pilot-20M config in `docs/PRETRAIN_CONFIG.md`. Plan: finish the tokenizer
+(v2-16k is done + bundled; v3-8k comparison + clean repack are the remaining
+optional steps), upload the packed shards as a Kaggle Dataset, train in a
+GPU notebook.
+
+## 1. Prepare the upload (from this machine, once packclean exists)
+
+Upload a Kaggle Dataset containing:
+
+- `packclean-*.bin` + `packclean.meta.json` (from `scripts/pack_corpus.py`, decontaminated + doc-shuffled)
+- `code_bpe_v2_16k.json`
+
+(~36MB total — trivial for a Kaggle Dataset.)
+
+## 2. Notebook setup (GPU accelerator on, internet optional)
+
+```python
+import torch
+print(torch.__version__, torch.cuda.is_available())
+print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU ONLY - enable GPU")
+```
+
+⚠️ **Do not pip-install torch in the notebook** — Kaggle ships a GPU build.
+`pip install -e .` is enough (package has zero required deps; the `[train]`
+extra would pull a CPU/default wheel and break CUDA).
+
+## 3. Get the code + data
+
+```bash
+!git clone https://github.com/james3124/NexAi.git
+%cd NexAi
+# packed shards + tokenizer uploaded as a Kaggle Dataset appear under /kaggle/input/<dataset>/
+!ls /kaggle/input/
+```
+
+## 4. Smoke test on GPU (2 steps, ~1 min)
+
+```bash
+!OMP_NUM_THREADS=4 python -u -m nexai.train \
+    --data-bin /kaggle/input/<dataset>/packclean.meta.json \
+    --tokenizer bpe --tokenizer-path /kaggle/input/<dataset>/code_bpe_v2_16k.json \
+    --steps 2 --batch-size 16 --block-size 1024 \
+    --n-embd 384 --n-layer 8 --n-head 6 \
+    --amp-dtype fp16 \
+    --out /kaggle/working/smoke.pt
+```
+
+Verify: `device: cuda` in the packed-data log line, loss starts ≈ ln(16000) ≈ 9.68.
+
+## 5. Pilot-20M run (the real first code pretrain)
+
+Config from `docs/PRETRAIN_CONFIG.md`: d384 · L8 · H6 · ctx1024 · vocab16k ≈ 20.7M params.
+At batch 32 × 1024 = 32k tokens/step, one epoch over ~18.4M tokens ≈ 560 steps;
+5 epochs ≈ 2,800 steps. T4-friendly settings: `--amp-dtype fp16` (T4 has no
+native bf16 tensor cores), gradient checkpointing on if OOM (add via config
+later if needed), periodic saves so a session timeout loses ≤250 steps.
+
+```bash
+!python -u -m nexai.train \
+    --data-bin /kaggle/input/<dataset>/packclean.meta.json \
+    --tokenizer bpe --tokenizer-path /kaggle/input/<dataset>/code_bpe_v2_16k.json \
+    --steps 2800 --batch-size 32 --block-size 1024 \
+    --n-embd 384 --n-layer 8 --n-head 6 \
+    --learning-rate 0.001 --warmup-steps 50 \
+    --amp-dtype fp16 --save-every 250 \
+    --out /kaggle/working/pilot20m.pt 2>&1 | tee /kaggle/working/pilot20m.log
+```
+
+## 6. Save outputs
+
+Checkpoints/logs land in `/kaggle/working/` — download them from the
+notebook's Output tab (or save as a new Dataset version) before the session
+ends. Kaggle sessions time out (~12h) and `/kaggle/working` is wiped between
+versions — `--save-every` + frequent manual downloads are the safety net.
+
+## Notes / gotchas
+
+- **T4 vs bf16:** Turing T4 lacks bf16 tensor cores; use `--amp-dtype fp16`.
+  On A100/L4/H100 Kaggle accelerators use the default bf16.
+- **CPU torch wheel trap:** never `pip install torch --index-url .../whl/cpu`
+  inside Kaggle — it overwrites the GPU build and `cuda.is_available()` goes False.
+- **Val split caveat:** packed docs are shuffled, so last-10% val is mixed-source ✓.
+  (The older non-clean `pack.*` shards are source-grouped — don't train eval-critical runs on them.)
+- **Expectations:** 20M params × 5 epochs on 18M tokens is a pipeline pilot —
+  watch val loss/BPB go down and sample generations become Rust-shaped. Real
+  capability needs the ≥1GB data scale-up in `docs/PRETRAIN_CONFIG.md`.
