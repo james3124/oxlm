@@ -105,6 +105,25 @@ notebook's Output tab (or save as a new Dataset version) before the session
 ends. Kaggle sessions time out (~12h) and `/kaggle/working` is wiped between
 versions — `--save-every` + frequent manual downloads are the safety net.
 
+## Storage budget (Kaggle working/dataset quotas)
+
+Everything is sized to stay far under the quota; periodic saves **overwrite**
+fixed paths (never per-step files):
+
+| Artifact | Size | Notes |
+|---|---|---|
+| Dataset: packclean shards (4×.bin + meta) | ~31MB | uploaded once |
+| Dataset: `oxlm-code.zip` | ~0.2MB | rebuilt per code version |
+| Kernel working: `pilot20m.pt` (periodic, overwritten) | ~250MB | weights + Adam state + scaler |
+| Kernel working: `pilot20m_best.pt` (overwritten on improvement) | ~250MB | best-val protection |
+| Kernel working: log (`tee`) | a few MB | 2,800 steps |
+
+Total training footprint ≈ **0.5GB**. Trainer also has `--max-disk-mb` (storage
+guard: skips a save when the output dir exceeds the cap) — set it in the
+notebook command for belt-and-braces on larger future runs. Teacher-data
+generation (`scripts/gen_teacher_data.py`) caps output with `--max-records`
+and `--max-output-mb` (default 1GB).
+
 ## Notes / gotchas
 
 - **T4 vs bf16:** Turing T4 lacks bf16 tensor cores; use `--amp-dtype fp16`.

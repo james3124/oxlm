@@ -58,6 +58,10 @@ def parse_args():
     p.add_argument("--compile", action="store_true", help="wrap model with torch.compile")
     p.add_argument("--grad-checkpoint", action="store_true",
                    help="activation checkpointing per block (trades compute for memory)")
+    p.add_argument("--max-disk-mb", type=float, default=0,
+                   help="storage guard: skip checkpoint saves when the output dir "
+                        "already uses more than this many MB (0 = off). Periodic and "
+                        "best saves overwrite fixed paths, so normal use stays ~2 files.")
     p.add_argument("--resume", default=None,
                    help="checkpoint to resume from (weights+optimizer+scaler+step)")
     # Optional overrides
@@ -321,6 +325,19 @@ def main():
               + (f" config diffs: {diffs}" if diffs else ""))
 
     def save_ckpt(path, step):
+        if args.max_disk_mb > 0:
+            import shutil as _sh
+            out_dir = Path(path).parent
+            try:
+                used_mb = (sum(f.stat().st_size for f in out_dir.rglob("*") if f.is_file())
+                           / 1e6)
+            except OSError:
+                used_mb = 0.0
+            if used_mb > args.max_disk_mb:
+                print(f"storage guard: {out_dir} at {used_mb:.0f}MB > "
+                      f"{args.max_disk_mb:.0f}MB cap — skipping save at step {step}",
+                      flush=True)
+                return
         save_checkpoint(path, model, opt, scaler, cfg, tok, step, best_val[0])
 
     model.train()
