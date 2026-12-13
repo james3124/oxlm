@@ -48,6 +48,12 @@ class GPTConfig:
     ssa_topk_blocks: int = 2          # SSA: completed blocks selected per query/head
     ssa_local_window: int = 32        # SSA: always-attend recent tokens (incl. self)
     ssa_sinks: int = 4                # SSA: always-attend first tokens (attention sinks)
+    # --- Phase 4 modern-architecture options (defaults = legacy Phase-1 model) ---
+    norm_type: str = "layer"          # "layer" | "rms"
+    pos_type: str = "learned"         # "learned" | "rope"
+    rope_theta: float = 10000.0
+    mlp_type: str = "gelu"            # "gelu" | "swiglu"
+    mlp_hidden_dim: int | None = None # SwiGLU hidden; None -> 8/3 * n_embd rounded to /8
     mtp_depth: int = 0                # >0: extra blocks predict t+2, t+3, ...
     mtp_weight: float = 0.3           # loss weight on auxiliary MTP losses
     moe_experts: int = 0              # >0: routed experts replace the dense MLP
@@ -61,6 +67,11 @@ class GPTConfig:
         assert self.attn_type in ("mha", "gqa", "mla", "ssa"), self.attn_type
         assert self.ssa_block_size > 0 and self.ssa_topk_blocks > 0
         assert self.ssa_local_window > 0 and self.ssa_sinks >= 0
+        assert self.norm_type in ("layer", "rms"), self.norm_type
+        assert self.pos_type in ("learned", "rope"), self.pos_type
+        assert self.mlp_type in ("gelu", "swiglu"), self.mlp_type
+        if self.pos_type == "rope":
+            assert (self.n_embd // self.n_head) % 2 == 0, "RoPE needs even head_dim"
         if self.n_kv_heads is None:
             self.n_kv_heads = self.n_head
         assert self.n_head % self.n_kv_heads == 0, "n_head must divide by n_kv_heads"
@@ -74,6 +85,22 @@ class GPTConfig:
         if self.moe_experts > 0:
             assert 1 <= self.moe_topk <= self.moe_experts
             assert self.moe_shared_experts >= 0
+
+
+class RMSNorm(nn.Module):
+    """Root-mean-square normalization (no mean-centering, no bias)."""
+
+    def __init__(self, dim: int, eps: float = 1e-6):
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(dim))
+        self.eps = eps
+
+    def forward(self, x):
+        return x * torch.rsqrt(x.pow(2).mean(dim=-1, keepdim=True) + self.eps) * self.weight
+
+
+def _make_norm(cfg: GPTConfig):
+    return RMSNorm(cfg.n_embd) if cfg.norm_type == "rms" else nn.LayerNorm(cfg.n_embd)
 
 
 class CausalSelfAttention(nn.Module):
@@ -116,9 +143,24 @@ class CausalSelfAttention(nn.Module):
         self.ssa_topk_blocks = cfg.ssa_topk_blocks
         self.ssa_local_window = cfg.ssa_local_window
         self.ssa_sinks = cfg.ssa_sinks
+        self.pos_type = cfg.pos_type
+        if cfg.pos_type == "rope":
+            inv_freq = 1.0 / (cfg.rope_theta ** (torch.arange(0, self.head_dim, 2).float() / self.head_dim))
+            t = torch.arange(cfg.block_size).float()
+            freqs = torch.outer(t, inv_freq)  # (block_size, head_dim/2)
+            self.register_buffer("rope_cos", freqs.cos(), persistent=False)
+            self.register_buffer("rope_sin", freqs.sin(), persistent=False)
         self.proj = nn.Linear(cfg.n_embd, cfg.n_embd, bias=False)
         self.attn_dropout = nn.Dropout(cfg.dropout)
         self.resid_dropout = nn.Dropout(cfg.dropout)
+
+    def _apply_rope(self, x: torch.Tensor) -> torch.Tensor:
+        """Rotate pairs of x's last dim by position. x: (B,H,T,D)."""
+        T = x.shape[2]
+        cos = self.rope_cos[:T].unsqueeze(0).unsqueeze(0)  # (1,1,T,D/2)
+        sin = self.rope_sin[:T].unsqueeze(0).unsqueeze(0)
+        x1, x2 = x[..., 0::2], x[..., 1::2]
+        return torch.stack([x1 * cos - x2 * sin, x2 * cos + x1 * sin], dim=-1).flatten(-2)
 
     # MLA helpers (also used by tests to prove the cacheable state is small)
     def kv_latents(self, x: torch.Tensor):
@@ -198,6 +240,9 @@ class CausalSelfAttention(nn.Module):
                 rep = self.n_head // self.n_kv
                 k = k.repeat_interleave(rep, dim=1)
                 v = v.repeat_interleave(rep, dim=1)
+        if self.pos_type == "rope":
+            q = self._apply_rope(q)
+            k = self._apply_rope(k)
         if self.attn_type == "ssa":
             y = self._ssa_attention(q, k, v)  # (B,H,T,D), mask built causally inside
         else:
@@ -227,11 +272,33 @@ class MLP(nn.Module):
         return self.net(x)
 
 
+class SwiGLU(nn.Module):
+    """SwiGLU MLP: down(silu(gate(x)) * up(x)), no biases (modern default)."""
+
+    def __init__(self, cfg: GPTConfig, hidden_dim: int | None = None):
+        super().__init__()
+        if hidden_dim is None:
+            hidden_dim = cfg.mlp_hidden_dim
+        if hidden_dim is None:
+            hidden_dim = int(2 * (4 * cfg.n_embd) / 3)
+            hidden_dim = ((hidden_dim + 7) // 8) * 8  # round up to a multiple of 8
+        self.gate = nn.Linear(cfg.n_embd, hidden_dim, bias=False)
+        self.up = nn.Linear(cfg.n_embd, hidden_dim, bias=False)
+        self.down = nn.Linear(hidden_dim, cfg.n_embd, bias=False)
+        self.drop = nn.Dropout(cfg.dropout)
+
+    def forward(self, x):
+        return self.drop(self.down(F.silu(self.gate(x)) * self.up(x)))
+
+
 class Expert(nn.Module):
     """One fine-grained MoE expert: same shape as the dense MLP, just looped."""
 
     def __init__(self, cfg: GPTConfig):
         super().__init__()
+        if cfg.mlp_type == "swiglu":
+            self.net = SwiGLU(cfg, hidden_dim=cfg.moe_expert_dim or 2 * cfg.n_embd)
+            return
         dim = cfg.moe_expert_dim or 2 * cfg.n_embd
         self.net = nn.Sequential(
             nn.Linear(cfg.n_embd, dim),
@@ -304,10 +371,15 @@ class Block(nn.Module):
 
     def __init__(self, cfg: GPTConfig):
         super().__init__()
-        self.ln1 = nn.LayerNorm(cfg.n_embd)
+        self.ln1 = _make_norm(cfg)
         self.attn = CausalSelfAttention(cfg)
-        self.ln2 = nn.LayerNorm(cfg.n_embd)
-        self.mlp = MoE(cfg) if cfg.moe_experts > 0 else MLP(cfg)
+        self.ln2 = _make_norm(cfg)
+        if cfg.moe_experts > 0:
+            self.mlp = MoE(cfg)
+        elif cfg.mlp_type == "swiglu":
+            self.mlp = SwiGLU(cfg)
+        else:
+            self.mlp = MLP(cfg)
 
     def forward(self, x):
         x = x + self.attn(self.ln1(x))
@@ -320,7 +392,10 @@ class GPT(nn.Module):
         super().__init__()
         self.cfg = cfg
         self.token_embedding = nn.Embedding(cfg.vocab_size, cfg.n_embd)
-        self.pos_embedding = nn.Embedding(cfg.block_size, cfg.n_embd)
+        # Learned absolute positions only for pos_type="learned"; RoPE carries
+        # position inside attention instead (no table, extrapolates better).
+        self.pos_embedding = (nn.Embedding(cfg.block_size, cfg.n_embd)
+                              if cfg.pos_type == "learned" else None)
         self.drop = nn.Dropout(cfg.dropout)
         self.blocks = nn.ModuleList(Block(cfg) for _ in range(cfg.n_layer))
         # MTP (multi-token prediction): one extra block per extra-token depth.
@@ -328,7 +403,7 @@ class GPT(nn.Module):
         # token_{t+d+1}; embedding + LM head + final norm stay shared.
         self.mtp_blocks = nn.ModuleList(Block(cfg) for _ in range(cfg.mtp_depth))
         self.mtp_proj = nn.Linear(2 * cfg.n_embd, cfg.n_embd, bias=False)
-        self.ln_f = nn.LayerNorm(cfg.n_embd)
+        self.ln_f = _make_norm(cfg)
         # LM head, weight-tied to token embedding (same tensor, not a copy).
         self.lm_head = nn.Linear(cfg.n_embd, cfg.vocab_size, bias=False)
         self.lm_head.weight = self.token_embedding.weight
@@ -354,8 +429,10 @@ class GPT(nn.Module):
             raise ValueError(
                 f"sequence length {T} exceeds block_size {self.cfg.block_size}"
             )
-        pos = torch.arange(T, device=idx.device)
-        x = self.token_embedding(idx) + self.pos_embedding(pos)  # (B, T, C)
+        x = self.token_embedding(idx)
+        if self.pos_embedding is not None:
+            pos = torch.arange(T, device=idx.device)
+            x = x + self.pos_embedding(pos)  # (B, T, C)
         x = self.drop(x)
         for block in self.blocks:
             x = block(x)

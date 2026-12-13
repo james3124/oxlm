@@ -72,6 +72,10 @@ def parse_args():
     p.add_argument("--moe-topk", type=int, default=None)
     p.add_argument("--moe-shared-experts", type=int, default=None)
     p.add_argument("--moe-expert-dim", type=int, default=None)
+    p.add_argument("--norm-type", default=None, choices=["layer", "rms"])
+    p.add_argument("--pos-type", default=None, choices=["learned", "rope"])
+    p.add_argument("--mlp-type", default=None, choices=["gelu", "swiglu"])
+    p.add_argument("--mlp-hidden-dim", type=int, default=None)
     return p.parse_args()
 
 
@@ -148,6 +152,10 @@ def main():
         ssa_topk_blocks=arch("ssa_topk_blocks", args.ssa_topk_blocks, 2),
         ssa_local_window=arch("ssa_local_window", args.ssa_local_window, 32),
         ssa_sinks=arch("ssa_sinks", args.ssa_sinks, 4),
+        norm_type=arch("norm_type", args.norm_type, "layer"),
+        pos_type=arch("pos_type", args.pos_type, "learned"),
+        mlp_type=arch("mlp_type", args.mlp_type, "gelu"),
+        mlp_hidden_dim=arch("mlp_hidden_dim", args.mlp_hidden_dim, None),
     )
     model = GPT(cfg).to(device)
     n_params = sum(p.numel() for p in model.parameters())
@@ -176,6 +184,12 @@ def main():
         lr=lr, betas=(0.9, 0.95),
     )
 
+    # fp16 autocast NEEDS a GradScaler (bf16 does not): without scaling, fp16
+    # grads underflow then overflow -> the pilot run diverged (loss 9.7 -> 93).
+    amp_dtype = torch.bfloat16 if args.amp_dtype == "bf16" else torch.float16
+    scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda" and args.amp_dtype == "fp16"))
+    best_val = [float("inf")]
+
     def save_ckpt(path, step):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         torch.save({
@@ -199,21 +213,26 @@ def main():
             print(f"step {step:5d} | train {losses['train']:.4f} | val {losses['val']:.4f} "
                   f"| lr {cur_lr:.2e} | {elapsed:.1f}s")
             model.train()
+            if losses["val"] < best_val[0]:  # best-val checkpoint survives later divergence
+                best_val[0] = losses["val"]
+                out_p = Path(args.out)
+                save_ckpt(str(out_p.parent / f"{out_p.stem}_best{out_p.suffix}"), step)
         if args.save_every and 0 < step < args.steps and step % args.save_every == 0:
             save_ckpt(args.out, step)
             model.train()
         if step == args.steps:
             break
         x, y = get_batch(train_data, cfg.block_size, batch_size, device)
-        amp_dtype = torch.bfloat16 if args.amp_dtype == "bf16" else torch.float16
         with torch.autocast(device_type="cuda", dtype=amp_dtype) if device == "cuda" \
                 else torch.autocast(device_type="cpu", enabled=False):
             _, loss = model(x, y)
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        scaler.scale(loss).backward()
         if clip:
+            scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), clip)
-        opt.step()
+        scaler.step(opt)
+        scaler.update()
 
     save_ckpt(args.out, args.steps)
 
