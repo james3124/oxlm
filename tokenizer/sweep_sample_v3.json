@@ -1,0 +1,37 @@
+{
+  "input": "data/sample.txt",
+  "version": 3,
+  "proxy_steps": 0,
+  "rows": [
+    {
+      "vocab_size_target": 600,
+      "nominal_vocab": 600,
+      "effective_vocab": 600,
+      "train_seconds": 0.6,
+      "val_tokens": 343,
+      "bytes_per_token": 1.6967930029154519,
+      "chars_per_token": 1.6967930029154519,
+      "fertility_tokens_per_word": 3.205607476635514,
+      "renyi_efficiency": 0.8522864876293513,
+      "emitted_base_tokens": 106,
+      "never_emitted_active": 238,
+      "removed_holes": 0,
+      "superwords": 4
+    },
+    {
+      "vocab_size_target": 1000,
+      "nominal_vocab": 1030,
+      "effective_vocab": 968,
+      "train_seconds": 0.6,
+      "val_tokens": 253,
+      "bytes_per_token": 2.300395256916996,
+      "chars_per_token": 2.300395256916996,
+      "fertility_tokens_per_word": 2.364485981308411,
+      "renyi_efficiency": 0.8823987258145175,
+      "emitted_base_tokens": 145,
+      "never_emitted_active": 567,
+      "removed_holes": 62,
+      "superwords": 78
+    }
+  ]
+}

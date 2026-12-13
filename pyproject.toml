@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexai"
+version = "0.1.0"
+description = "Build your own LLM — from-scratch GPT, byte-level BPE tokenizers (v2/v3), and a Rust code corpus"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+# The tokenizer (the part other people import) is pure stdlib: zero required deps.
+# PyTorch is only needed to train/run the GPT model itself.
+dependencies = []
+
+[project.optional-dependencies]
+train = ["torch>=2.0"]
+hub = ["huggingface_hub"]
+dev = ["pytest"]
+
+[project.urls]
+Homepage = "https://github.com/james3124/NexAi"
+Repository = "https://github.com/james3124/NexAi"
+
+[tool.setuptools.packages.find]
+include = ["nexai*"]
+
+[tool.setuptools.package-data]
+nexai = ["data/*.json"]

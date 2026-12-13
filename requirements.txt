@@ -1,0 +1,2 @@
+# Phase 0/1 only. Later phases (tokenizer, datasets, vLLM) get added per-phase.
+torch>=2.0
