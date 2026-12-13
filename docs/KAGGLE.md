@@ -12,7 +12,7 @@ GPU notebook.
 Colab's GPU image ships a CUDA PyTorch build and allows `git clone`, which
 avoids both Kaggle kernel failures we hit (no internet/DNS for clone, CPU
 torch wheel). Open directly in Colab:
-**https://colab.research.google.com/github/james3124/oxlm/blob/main/notebooks/colab_pilot.ipynb**
+**https://colab.research.google.com/github/james3124/oxlm/blob/main/colab_pilot.ipynb**
 
 1. Runtime → Change runtime type → **GPU (T4)**.
 2. Secrets (🔑 left sidebar): add `KAGGLE_API_TOKEN` — the notebook pulls the
