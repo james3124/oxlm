@@ -40,14 +40,23 @@ def group_advantages(rewards: list[float]) -> torch.Tensor:
 
 
 def clipped_surrogate_loss(new_logp: torch.Tensor, old_logp: torch.Tensor,
-                           advantages: torch.Tensor, clip_eps: float = 0.2) -> torch.Tensor:
-    """new/old logp: (G,) summed completion logprobs. Returns scalar loss."""
+                           advantages: torch.Tensor, clip_eps: float = 0.2,
+                           lengths: torch.Tensor | None = None) -> torch.Tensor:
+    """new/old logp: (G,) summed completion logprobs. Returns scalar loss.
+
+    With `lengths`, weighting is per-token (GLM-4.5's finding for coding RL:
+    token-weighted mean converges faster and avoids length bias vs the
+    default per-sequence mean)."""
     ratio = torch.exp(new_logp - old_logp)
     clipped = torch.clamp(ratio, 1 - clip_eps, 1 + clip_eps)
-    return -torch.mean(torch.minimum(ratio * advantages, clipped * advantages))
+    per_seq = torch.minimum(ratio * advantages, clipped * advantages)
+    if lengths is None:
+        return -torch.mean(per_seq)
+    w = lengths.float() / lengths.float().sum()
+    return -(w * per_seq).sum()
 
 
-def completion_logprob(model, tok, prompt_text: str, completion_text: str, device: str) -> torch.Tensor:
+def completion_token_logps(model, tok, prompt_text: str, completion_text: str, device: str) -> torch.Tensor:
     prompt_ids = tok.encode(prompt_text, allowed_special=True)
     full_ids = prompt_ids + tok.encode(completion_text, allowed_special=True)
     ids = torch.tensor([full_ids], dtype=torch.long, device=device)
@@ -56,7 +65,11 @@ def completion_logprob(model, tok, prompt_text: str, completion_text: str, devic
     targets = ids[0, 1:]
     token_logp = logp.gather(1, targets.unsqueeze(1)).squeeze(1)
     start = len(prompt_ids) - 1  # logits index predicting first completion token
-    return token_logp[start:].sum()
+    return token_logp[start:]
+
+
+def completion_logprob(model, tok, prompt_text: str, completion_text: str, device: str) -> torch.Tensor:
+    return completion_token_logps(model, tok, prompt_text, completion_text, device).sum()
 
 
 def train_grpo(model, tok, problems: list[dict], *, out_path,
@@ -108,7 +121,9 @@ def train_grpo(model, tok, problems: list[dict], *, out_path,
         new_logp = torch.stack(new_logps)
         old_logp = torch.stack(batch_old).detach()
         adv_t = torch.tensor([float(a) for a in batch_adv], dtype=torch.float32, device=new_logp.device)
-        loss = clipped_surrogate_loss(new_logp, old_logp, adv_t, clip_eps)
+        lengths = torch.tensor([len(tok.encode(c, allowed_special=True)) for _, c in batch_new],
+                               dtype=torch.float32, device=new_logp.device)
+        loss = clipped_surrogate_loss(new_logp, old_logp, adv_t, clip_eps, lengths=lengths)
         opt.zero_grad(set_to_none=True)
         scaler.scale(loss).backward()
         scaler.unscale_(opt)

@@ -128,6 +128,12 @@ class TestGRPOCore(unittest.TestCase):
         loss = clipped_surrogate_loss(logp, logp.clone(), adv, clip_eps=0.2)
         self.assertAlmostEqual(float(loss), float(-(adv.mean())), places=6)
 
+    def test_token_weighted_loss(self):
+        logp = torch.tensor([-2.0, -3.0])
+        adv = torch.tensor([1.0, -1.0])
+        loss = clipped_surrogate_loss(logp, logp.clone(), adv, lengths=torch.tensor([10.0, 1.0]))
+        self.assertAlmostEqual(float(loss), -9 / 11, places=6)
+
     def test_completion_logprob_finite(self):
         tok = tiny_tok()
         model, _ = tiny_model(tok)
