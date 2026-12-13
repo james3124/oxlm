@@ -11,10 +11,11 @@ GPU notebook.
 
 Upload a Kaggle Dataset containing:
 
-- `packclean-*.bin` + `packclean.meta.json` (from `scripts/pack_corpus.py`, decontaminated + doc-shuffled)
-- `code_bpe_v2_16k.json`
+- `packclean-*.bin` + `packclean.meta.json` (from `scripts/pack_corpus.py`, decontaminated + doc-shuffled) — ~36MB, trivial for a Dataset
 
-(~36MB total — trivial for a Kaggle Dataset.)
+The tokenizer needs **no upload**: `code_bpe_v2_16k.json` is bundled in the
+repo package (`nexai/data/`), so in the notebook it's just
+`from nexai import load_bundled_tokenizer` after `pip install -e .`.
 
 ## 2. Notebook setup (GPU accelerator on, internet optional)
 
