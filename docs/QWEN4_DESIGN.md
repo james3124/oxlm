@@ -46,17 +46,17 @@ Independent labs converged on: **mostly linear attention + periodic sparse/globa
 
 | Qwen4 element | OxLM status |
 |---|---|
-| 3:1 linear:global hybrid | ✅ Implemented analog: `attn_type="hybrid"` (3× KDA-lite delta-rule + 1× MLA), `tests/test_kimi_k3_arch.py`. Ours is a sequential reference loop, not a chunkwise kernel |
+| 3:1 linear:global hybrid | ✅ Implemented analog: `attn_type="hybrid"` (3× KDA-lite delta-rule + 1× MLA) and `attn_type="hybrid_dsa"` (3× KDA + 1× DSA, the K3.1/Qwen4 endpoint), `tests/test_kimi_k3_arch.py` + `tests/test_qwen4_arch.py`. Ours is a sequential reference loop, not a chunkwise kernel |
 | Gated DeltaNet | ✅ KDA-lite covers the gated delta-rule family (decay+write gates, delta error update, output gate); no short-conv (documented simplification) |
-| Sparse attention w/ indexer (DSA) | 🟡 Cousin implemented: `attn_type="ssa"` (block-mean scoring, top-k completed blocks). True DSA = per-token indexer scoring (MQA indexer) — a Phase-9 upgrade of the SSA mask builder |
+| Sparse attention w/ indexer (DSA) | ✅ Implemented lite: `attn_type="dsa"` — MQA lightning indexer (shared key head), shared top-k token selection per query (plus always-on local window + sinks reusing `ssa_*` fields), KL(main‖indexer) aux loss wired into GPT loss at `dsa_aux_weight`. Older block-mean `attn_type="ssa"` remains for comparison |
 | Gated Residual | 🟡 Cousin implemented: `attn_residuals=True` (AttnRes softmax depth-mixing). Gated-residual branches are the alternative formulation |
 | MoE 256/top-8+shared | ✅ Flags exist (`moe_experts/topk/shared`, bias or quantile balancing, latent option) |
-| N-gram embeddings (layer 2) | ⏭️ Not implemented: hashed bigram/trigram embedding table added after layer 1 — cheap experiment at pilot scale (e.g. 262K entries × d), deferred until a stable pilot baseline exists |
+| N-gram embeddings (layer 2) | ✅ Implemented lite: `ngram_vocab_size>0` — hashed bigram/trigram table (integer hashing, half/half split), summed and injected after block 0 (input of layer 2) with a learnable scale. Causal (position i sees tokens ≤ i). Rejected in combination with AttnRes (v1) |
 | MTP 1 layer, multi-step | ✅ `mtp_depth` implemented (DeepSeek-style); Qwen's Dec-2026 MTP-only refresh is a serving optimization we can copy later (retrain just MTP heads for speculative decoding) |
-| QK-norm / partial RoPE (64/256 dims) | ⏭️ Stability options if rerun destabilizes: QK-norm is a 5-line addition; partial RoPE = rotate only first 64 dims of q/k |
+| QK-norm / partial RoPE (64/256 dims) | ✅ QK-norm implemented: `qk_norm=True` applies RMSNorm per head to Q/K before RoPE. Partial rotary (rope on a dim subset) not yet implemented |
 | Effort levels in API (`reasoning_effort`, preserve thinking) | ⏭️ Phase 6 chat-template work: our `/think`/`/no_think` fusion flags are the training-side equivalent; preserve-thinking = always round-trip `reasoning_content` in multi-turn inference |
 
-**Bottom line:** our current flag set (hybrid KDA/MLA, AttnRes, LatentMoE+SiTU, SSA) already mirrors Qwen4/Kimi-K3's convergent design at toy scale. The two Qwen4-specific ideas worth queueing are **n-gram embeddings** (quality per FLOP at small scale) and **DSA-style indexer block selection** replacing our SSA block-mean scoring at long context.
+**Bottom line:** our current flag set (hybrid KDA/MLA, AttnRes, LatentMoE+SiTU, SSA) already mirrors Qwen4/Kimi-K3's convergent design at toy scale. The two Qwen4-specific ideas — **n-gram embeddings** (quality per FLOP at small scale) and **DSA-style indexer selection** — are now implemented as lite reference versions (`ngram_vocab_size`, `attn_type="dsa"`/`"hybrid_dsa"`, `qk_norm`), covered by `tests/test_qwen4_arch.py`. Trainer flags: `--ngram-vocab-size`, `--dsa-index-heads/--dsa-index-dim/--dsa-topk-tokens`, `--qk-norm`, `--attn-type hybrid_dsa`.
 
 ## Code-level findings (studied 2026-12-13 from the HF repo itself)
 

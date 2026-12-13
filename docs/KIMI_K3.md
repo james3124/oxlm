@@ -67,6 +67,7 @@ FlashKDA kernels, MoonEP (perfectly-balanced expert-parallel comms, static shape
 All behind `GPTConfig` flags, legacy defaults unchanged; see `tests/test_kimi_k3_arch.py` and `configs/k3lite.json`:
 
 - **`attn_type="hybrid"`** — 3× `KDAAttention` (gated delta-rule linear attention, sequential reference implementation, fixed-size state) + 1× MLA (Gated-MLA-lite via our existing MLA branch), final layer always MLA. No short-conv (documented simplification vs K3).
+- **`attn_type="hybrid_dsa"`** (K3.1/Qwen4 endpoint, added later) — same 3×KDA pattern with DSA indexer quarters instead of MLA; plus standalone `attn_type="dsa"`, `qk_norm=True`, and `ngram_vocab_size>0` hashed bigram/trigram embeddings. See `docs/QWEN4_DESIGN.md` and `tests/test_qwen4_arch.py`.
 - **`attn_residuals=True`** — Attention Residuals: each block's input is a learned softmax-weighted mix of the embedding and all previous block outputs (per-block pseudo-query vector).
 - **`moe_latent_dim`** — Stable LatentMoE-style shared down/up projections around routed+shared experts operating in latent space.
 - **`mlp_type="situ"`** — exact SiTU-GLU: `β₁·tanh(g/β₁)·σ(g) ⊙ β₂·tanh(u/β₂)` with β₁=4, β₂=25 (bounded output ≤100, ≈SwiGLU near origin).

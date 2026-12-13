@@ -31,6 +31,35 @@ from oxlm.utils import get_device
 from rejection_sample import build_program, completion_prompt, extract_completion, sample_completions, score_program
 
 
+def length_penalized_rewards(rewards: list[float], lengths: list[int],
+                             penalty: float = 0.5) -> list[float]:
+    """Kimi k1.5 length shaping: within-group shortest correct gets a bonus
+    up to +penalty/2, longest correct down to -penalty/2; incorrect answers
+    get min(0, bonus) (never rewarded for being short-and-wrong)."""
+    if penalty <= 0 or not lengths:
+        return list(rewards)
+    lo, hi = min(lengths), max(lengths)
+    if hi == lo:
+        return list(rewards)
+    out = []
+    for r, ln in zip(rewards, lengths):
+        bonus = penalty * (0.5 - (ln - lo) / (hi - lo))
+        out.append(r + bonus if r > 0 else r + min(0.0, bonus))
+    return out
+
+
+def problem_sampling_weights(stats: list[tuple[int, int]]) -> torch.Tensor:
+    """Prioritized sampling (Kimi): weight ∝ 0.1 + (1 - success_rate).
+    Unseen problems get s=0.5. All-fail problems keep weight (exploration),
+    all-pass problems drop toward the floor (little left to learn)."""
+    w = []
+    for passes, tries in stats:
+        s = (passes / tries) if tries > 0 else 0.5
+        w.append(0.1 + (1.0 - s))
+    t = torch.tensor(w, dtype=torch.float32)
+    return t / t.sum()
+
+
 def group_advantages(rewards: list[float]) -> torch.Tensor:
     r = torch.tensor(rewards, dtype=torch.float32)
     std = r.std(unbiased=False)
@@ -76,16 +105,23 @@ def train_grpo(model, tok, problems: list[dict], *, out_path,
                iterations: int = 20, group_size: int = 4, problems_per_iter: int = 4,
                lr: float = 5e-6, temperature: float = 1.0, max_new_tokens: int = 256,
                clip_eps: float = 0.2, amp_dtype: str = "bf16", seed: int = 1337,
-               scorer=score_program, verbose: bool = True) -> dict:
+               scorer=score_program, verbose: bool = True,
+               length_penalty: float = 0.0, token_budget: int = 0) -> dict:
     device = str(next(model.parameters()).device)
     opt = torch.optim.AdamW(model.parameters(), lr=lr, betas=(0.9, 0.95), weight_decay=0.0)
     is_cuda = device.startswith("cuda")
     amp_t = torch.bfloat16 if amp_dtype == "bf16" else torch.float16
     scaler = torch.amp.GradScaler("cuda", enabled=(is_cuda and amp_dtype == "fp16"))
     rng = torch.Generator().manual_seed(seed)
+    succ_stats: list[tuple[int, int]] = [(0, 0)] * len(problems)  # (passes, tries) per problem
     history = []
     for it in range(iterations):
-        idxs = torch.randperm(len(problems), generator=rng)[:problems_per_iter].tolist()
+        if len(problems) <= problems_per_iter:
+            idxs = list(range(len(problems)))
+        else:
+            weights = problem_sampling_weights(succ_stats)
+            idxs = torch.multinomial(weights, problems_per_iter, replacement=False,
+                                     generator=rng).tolist()
         batch_new, batch_old, batch_adv = [], [], []
         rewards_all: list[float] = []
         for pi in idxs:
@@ -93,12 +129,21 @@ def train_grpo(model, tok, problems: list[dict], *, out_path,
             gen_prompt = completion_prompt(prob["prompt"])
             raws = sample_completions(model, tok, gen_prompt, group_size, device,
                                       temperature, max_new_tokens)
-            completions, rewards = [], []
+            completions, rewards, comp_lengths = [], [], []
             for raw in raws:
                 completion = extract_completion(raw)
                 ok, _ = scorer(build_program(prob["prompt"], completion, prob["tests"]))
+                comp_len = len(tok.encode(completion, allowed_special=True))
                 completions.append((gen_prompt, completion))
-                rewards.append(1.0 if ok else 0.0)
+                comp_lengths.append(comp_len)
+                if token_budget > 0 and comp_len > token_budget:
+                    rewards.append(-1.0)  # K3-style effort budget: over-budget = -1
+                else:
+                    rewards.append(1.0 if ok else 0.0)
+            if length_penalty > 0:
+                rewards = length_penalized_rewards(rewards, comp_lengths, length_penalty)
+            p_, t_ = succ_stats[pi]
+            succ_stats[pi] = (p_ + sum(1 for r in rewards if r > 0.5), t_ + len(rewards))
             rewards_all.extend(rewards)
             adv = group_advantages(rewards)
             model.eval()
@@ -152,6 +197,10 @@ def main():
     p.add_argument("--max-new-tokens", type=int, default=256)
     p.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
     p.add_argument("--amp-dtype", default="bf16", choices=["bf16", "fp16"])
+    p.add_argument("--length-penalty", type=float, default=0.0,
+                   help="k1.5 length shaping scale (0 = off)")
+    p.add_argument("--token-budget", type=int, default=0,
+                   help="if >0, completions over this many tokens get reward -1 (K3 effort budget)")
     args = p.parse_args()
 
     device = get_device(args.device)
@@ -160,7 +209,8 @@ def main():
     hist = train_grpo(model, tok, problems, out_path=args.out, iterations=args.iterations,
                       group_size=args.group_size, problems_per_iter=args.problems_per_iter,
                       lr=args.lr, temperature=args.temperature,
-                      max_new_tokens=args.max_new_tokens, amp_dtype=args.amp_dtype)
+                      max_new_tokens=args.max_new_tokens, amp_dtype=args.amp_dtype,
+                      length_penalty=args.length_penalty, token_budget=args.token_budget)
     print("done:", hist["out"], f"({len(hist['history'])} iterations)")
 
 

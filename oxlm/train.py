@@ -66,7 +66,8 @@ def parse_args():
         p.add_argument(f"--{name}", type=typ, default=None)
     p.add_argument("--learning-rate", type=float, default=None)
     # DeepSeek-style architecture options (defaults from configs/tiny.json)
-    p.add_argument("--attn-type", default=None, choices=["mha", "gqa", "mla", "ssa"])
+    p.add_argument("--attn-type", default=None,
+                   choices=["mha", "gqa", "mla", "ssa", "dsa", "hybrid", "hybrid_dsa"])
     p.add_argument("--ssa-block-size", type=int, default=None)
     p.add_argument("--ssa-topk-blocks", type=int, default=None)
     p.add_argument("--ssa-local-window", type=int, default=None)
@@ -82,8 +83,20 @@ def parse_args():
     p.add_argument("--moe-expert-dim", type=int, default=None)
     p.add_argument("--norm-type", default=None, choices=["layer", "rms"])
     p.add_argument("--pos-type", default=None, choices=["learned", "rope"])
-    p.add_argument("--mlp-type", default=None, choices=["gelu", "swiglu"])
+    p.add_argument("--mlp-type", default=None, choices=["gelu", "swiglu", "situ"])
+    p.add_argument("--attn-residuals", action="store_true", default=None,
+                   help="Kimi K3 Attention Residuals (learned depth mixing)")
+    p.add_argument("--moe-latent-dim", type=int, default=None,
+                   help="Stable LatentMoE latent width (requires --moe-experts)")
+    p.add_argument("--moe-balance-mode", default=None, choices=["bias", "quantile"])
     p.add_argument("--mlp-hidden-dim", type=int, default=None)
+    p.add_argument("--ngram-vocab-size", type=int, default=None,
+                   help="Qwen4-style hashed bigram/trigram embedding entries (0 = off)")
+    p.add_argument("--dsa-index-heads", type=int, default=None)
+    p.add_argument("--dsa-index-dim", type=int, default=None)
+    p.add_argument("--dsa-topk-tokens", type=int, default=None)
+    p.add_argument("--qk-norm", action="store_true", default=None,
+                   help="RMSNorm on Q/K per head before RoPE")
     return p.parse_args()
 
 
@@ -216,6 +229,14 @@ def main():
         rope_theta=cfgd.get("rope_theta", 10000.0),
         mlp_type=arch("mlp_type", args.mlp_type, "gelu"),
         mlp_hidden_dim=arch("mlp_hidden_dim", args.mlp_hidden_dim, None),
+        attn_residuals=arch("attn_residuals", args.attn_residuals, False),
+        moe_latent_dim=arch("moe_latent_dim", args.moe_latent_dim, None),
+        moe_balance_mode=arch("moe_balance_mode", args.moe_balance_mode, "bias"),
+        ngram_vocab_size=arch("ngram_vocab_size", args.ngram_vocab_size, 0),
+        dsa_index_heads=arch("dsa_index_heads", args.dsa_index_heads, 4),
+        dsa_index_dim=arch("dsa_index_dim", args.dsa_index_dim, 32),
+        dsa_topk_tokens=arch("dsa_topk_tokens", args.dsa_topk_tokens, 64),
+        qk_norm=arch("qk_norm", args.qk_norm, False),
     )
     model = GPT(cfg).to(device)
     n_params = sum(p.numel() for p in model.parameters())

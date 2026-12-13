@@ -13,6 +13,11 @@ Rendering (tokenizer must be a BPE tokenizer with our reserved specials):
 Assistant content with reasoning (default on):
   <think>\n{reasoning}\n</think>\n{response}
 
+Thinking-mode fusion (Qwen3-style, data-level): an example may carry
+"mode": "think" | "no_think". The user turn gets a `/think` / `/no_think`
+suffix flag and non-thinking answers keep an *empty* think block, so one
+model learns both modes from data alone (no architecture switch).
+
 Loss is computed ONLY on assistant tokens (+ final EOS); prompt tokens are
 label-masked (-100). Long examples are skipped (counted), never truncated.
 
@@ -39,19 +44,25 @@ from .train import save_checkpoint, strip_state_prefixes
 from .utils import get_device, get_lr
 
 
-def render_prompt(system: str, user: str) -> str:
+def render_prompt(system: str, user: str, mode: str | None = None) -> str:
     parts = ["<|bos|>"]
     if system:
         parts.append(f"<|system|>\n{system}<|endoftext|>\n")
-    parts.append(f"<|user|>\n{user}<|endoftext|>\n<|assistant|>\n")
+    flag = " /think" if mode == "think" else " /no_think" if mode == "no_think" else ""
+    parts.append(f"<|user|>\n{user}{flag}<|endoftext|>\n<|assistant|>\n")
     return "".join(parts)
 
 
 def render_assistant(response: str, reasoning: str | None = None,
-                     include_reasoning: bool = True) -> str:
+                     include_reasoning: bool = True, mode: str | None = None) -> str:
     response = response.strip()
-    if include_reasoning and reasoning and reasoning.strip() and "<think>" not in response:
-        return f"<think>\n{reasoning.strip()}\n</think>\n{response}"
+    if mode == "no_think":
+        return f"<think>\n\n</think>\n{response}"
+    think_text = reasoning.strip() if (include_reasoning and reasoning and reasoning.strip()) else ""
+    if mode == "think":
+        return f"<think>\n{think_text}\n</think>\n{response}"
+    if think_text and "<think>" not in response:
+        return f"<think>\n{think_text}\n</think>\n{response}"
     return response
 
 
@@ -76,8 +87,11 @@ def normalize_example(raw: dict) -> dict | None:
         reasoning = raw.get("reasoning") or raw.get("think") or raw.get("chain_of_thought")
     if not str(user).strip() or not str(assistant).strip():
         return None
+    mode = raw.get("mode") if isinstance(raw, dict) else None
+    if mode not in ("think", "no_think"):
+        mode = None
     return {"system": str(system), "user": str(user), "assistant": str(assistant),
-            "reasoning": None if reasoning is None else str(reasoning)}
+            "reasoning": None if reasoning is None else str(reasoning), "mode": mode}
 
 
 def load_examples(path: Path) -> list[dict]:
@@ -103,9 +117,10 @@ def _encode(tok, text: str) -> list[int]:
 
 def build_example(example: dict, tok, include_reasoning: bool = True,
                   max_len: int | None = None) -> dict | None:
-    prompt_text = render_prompt(example.get("system", ""), example["user"])
+    mode = example.get("mode")
+    prompt_text = render_prompt(example.get("system", ""), example["user"], mode)
     assistant_text = render_assistant(example["assistant"], example.get("reasoning"),
-                                      include_reasoning)
+                                      include_reasoning, mode)
     prompt_ids = _encode(tok, prompt_text)
     eos_id = tok.special_to_id["<|eos|>"]
     assistant_ids = _encode(tok, assistant_text) + [eos_id]

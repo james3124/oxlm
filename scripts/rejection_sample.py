@@ -88,15 +88,25 @@ def sample_completions(model, tok, prompt_text: str, k: int, device: str,
     return outs
 
 
+def select_kept(passes: list[str], keep_shortest: bool = False) -> list[str]:
+    """Kimi shortest-rejection-sampling: optionally keep only the shortest
+    passing completion per problem (same correctness, fewer tokens)."""
+    if not passes:
+        return []
+    if keep_shortest:
+        return [min(passes, key=len)]
+    return list(passes)
+
+
 def run_rejection(model, tok, problems: list[dict], *, k: int = 4,
                   temperature: float = 0.8, max_new_tokens: int = 256,
-                  scorer=score_program) -> tuple[list[dict], dict]:
+                  scorer=score_program, keep_shortest: bool = False) -> tuple[list[dict], dict]:
     kept: list[dict] = []
     stats = {}
     device = str(next(model.parameters()).device)
     for prob in problems:
         gen_prompt = completion_prompt(prob["prompt"])
-        passed = 0
+        passes: list[str] = []
         seen: set[str] = set()
         for raw in sample_completions(model, tok, gen_prompt, k, device,
                                       temperature, max_new_tokens):
@@ -107,15 +117,17 @@ def run_rejection(model, tok, problems: list[dict], *, k: int = 4,
             program = build_program(prob["prompt"], completion, prob["tests"])
             ok, _why = scorer(program)
             if ok:
-                passed += 1
-                kept.append({
-                    "prompt": gen_prompt.strip(),
-                    "response": completion,
-                    "source_problem": prob["id"],
-                    "format": "completion",
-                })
-        stats[prob["id"]] = {"tried": len(seen), "passed": passed}
-        print(f"{prob['id']:28} tried={len(seen)} passed={passed}", flush=True)
+                passes.append(completion)
+        chosen = select_kept(passes, keep_shortest)
+        for completion in chosen:
+            kept.append({
+                "prompt": gen_prompt.strip(),
+                "response": completion,
+                "source_problem": prob["id"],
+                "format": "completion",
+            })
+        stats[prob["id"]] = {"tried": len(seen), "passed": len(passes), "kept": len(chosen)}
+        print(f"{prob['id']:28} tried={len(seen)} passed={len(passes)} kept={len(chosen)}", flush=True)
     return kept, stats
 
 
@@ -128,6 +140,8 @@ def main():
     p.add_argument("--k", type=int, default=4)
     p.add_argument("--temperature", type=float, default=0.8)
     p.add_argument("--max-new-tokens", type=int, default=256)
+    p.add_argument("--keep-shortest", action="store_true",
+                   help="keep only the shortest passing completion per problem (Kimi shortest rejection sampling)")
     p.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
     args = p.parse_args()
 
@@ -137,7 +151,8 @@ def main():
     problems = [json.loads(l) for l in Path(args.problems).read_text().splitlines() if l.strip()]
     kept, stats = run_rejection(model, tok, problems, k=args.k,
                                 temperature=args.temperature,
-                                max_new_tokens=args.max_new_tokens)
+                                max_new_tokens=args.max_new_tokens,
+                                keep_shortest=args.keep_shortest)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:

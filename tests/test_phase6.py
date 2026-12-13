@@ -15,8 +15,10 @@ sys.path.insert(0, "scripts")
 from oxlm.model import GPT, GPTConfig
 from oxlm.sft import build_example, load_examples, normalize_example, train_sft
 from oxlm.tokenizer_bpe import BPETokenizer
-from grpo_train import clipped_surrogate_loss, completion_logprob, group_advantages
-from rejection_sample import build_program, extract_completion, score_program
+from grpo_train import (clipped_surrogate_loss, completion_logprob, group_advantages,
+                        length_penalized_rewards, problem_sampling_weights)
+from rejection_sample import build_program, extract_completion, score_program, select_kept
+from distill_on_policy import distillation_loss, pick_teacher, train_distill
 
 
 def tiny_tok():
@@ -57,7 +59,7 @@ class TestSftRendering(unittest.TestCase):
 
     def test_normalize_shapes(self):
         a = normalize_example({"prompt": "p", "response": "r", "reasoning": "th"})
-        self.assertEqual(a, {"system": "", "user": "p", "assistant": "r", "reasoning": "th"})
+        self.assertEqual(a, {"system": "", "user": "p", "assistant": "r", "reasoning": "th", "mode": None})
         b = normalize_example({"messages": [
             {"role": "system", "content": "s"}, {"role": "user", "content": "u"},
             {"role": "assistant", "content": "a"}]})
@@ -141,6 +143,76 @@ class TestGRPOCore(unittest.TestCase):
         lp = completion_logprob(model, tok, "pub fn clamp_score(value: i32) -> i32 {", " value }", "cpu")
         self.assertTrue(torch.isfinite(lp))
         self.assertLess(float(lp), 0.0)
+
+
+class TestThinkingModeFusion(unittest.TestCase):
+    def test_think_mode_flag_and_block(self):
+        tok = tiny_tok()
+        ex = {"user": "Write clamp.", "assistant": "the code", "reasoning": "because", "mode": "think"}
+        built = build_example(ex, tok)
+        text = tok.decode(built["input_ids"])
+        self.assertIn("Write clamp. /think", text)
+        self.assertIn("<think>\nbecause\n</think>\nthe code", text)
+
+    def test_no_think_mode_empty_block(self):
+        tok = tiny_tok()
+        ex = {"user": "Write clamp.", "assistant": "the code", "mode": "no_think"}
+        built = build_example(ex, tok)
+        text = tok.decode(built["input_ids"])
+        self.assertIn("Write clamp. /no_think", text)
+        self.assertIn("<think>\n\n</think>\nthe code", text)
+
+
+class TestRejectionShortest(unittest.TestCase):
+    def test_select_kept(self):
+        passes = ["longer passing completion here", "short one", "mid length pass"]
+        self.assertEqual(select_kept(passes, keep_shortest=True), ["short one"])
+        self.assertEqual(select_kept(passes), passes)
+        self.assertEqual(select_kept([], keep_shortest=True), [])
+
+
+class TestGRPOShaping(unittest.TestCase):
+    def test_length_penalty(self):
+        r = length_penalized_rewards([1.0, 1.0, 0.0], [10, 100, 100], penalty=0.5)
+        self.assertAlmostEqual(r[0], 1.25)   # shortest correct: +0.25
+        self.assertAlmostEqual(r[1], 0.75)   # longest correct: -0.25
+        self.assertAlmostEqual(r[2], -0.25)  # longest wrong: min(0, bonus) = -0.25
+        self.assertEqual(length_penalized_rewards([1.0, 0.0], [5, 9], penalty=0.0), [1.0, 0.0])
+
+    def test_sampling_weights(self):
+        w = problem_sampling_weights([(9, 10), (0, 10), (0, 0)])  # easy, hard, unseen
+        self.assertLess(float(w[0]), float(w[1]))  # all-pass gets less weight than all-fail
+        self.assertAlmostEqual(float(w.sum()), 1.0)
+
+
+class TestDistillation(unittest.TestCase):
+    def test_kl_loss_zero_for_identical(self):
+        logits = torch.randn(12, 50)
+        self.assertAlmostEqual(float(distillation_loss(logits, logits.clone())), 0.0, places=5)
+        other = torch.randn(12, 50)
+        self.assertGreater(float(distillation_loss(logits, other)), 0.0)
+
+    def test_pick_teacher_routing(self):
+        a, b, d = object(), object(), object()
+        teachers = {"coding:high": a, "general:high": b, "default": d}
+        self.assertIs(pick_teacher(teachers, {"domain": "coding", "effort": "high"}), a)
+        self.assertIs(pick_teacher(teachers, {"domain": "coding", "effort": "low"}), d)
+        self.assertIs(pick_teacher(teachers, {}), b)  # defaults general:high
+
+    def test_train_distill_one_iteration(self):
+        tok = tiny_tok()
+        student, _ = tiny_model(tok)
+        teacher, _ = tiny_model(tok)
+        problems = [{"id": "p1", "domain": "coding", "effort": "high",
+                     "prompt": "pub fn clamp_score(value: i32) -> i32 {\n    todo!()\n}",
+                     "tests": "assert_eq!(clamp_score(3), 3);"}]
+        with tempfile.TemporaryDirectory() as td:
+            out = str(Path(td) / "distilled.pt")
+            hist = train_distill(student, {"coding:high": teacher, "default": teacher}, tok,
+                                 problems, out_path=out, iterations=1, problems_per_iter=1,
+                                 max_new_tokens=16, verbose=False)
+            self.assertTrue(Path(out).exists())
+            self.assertEqual(len(hist["history"]), 1)
 
 
 if __name__ == "__main__":
