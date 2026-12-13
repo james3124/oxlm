@@ -61,3 +61,29 @@ FlashKDA kernels, MoonEP (perfectly-balanced expert-parallel comms, static shape
 | MXFP4 QAT from SFT | ❌ Skip: pilot-scale serving is bf16/fp16; revisit at deployment scale |
 
 **Convergence note:** GLM (experts→self-distill), Qwen (strong→weak distill), and Kimi (9 experts→MOPD) all land on *specialize first, distill into one model second*. Our Phase 6 (single coding expert → rejection/GRPO → self-distillation loop) is the same shape at pilot scale.
+
+## Implemented in oxlm (Phase 5 architecture options)
+
+All behind `GPTConfig` flags, legacy defaults unchanged; see `tests/test_kimi_k3_arch.py` and `configs/k3lite.json`:
+
+- **`attn_type="hybrid"`** — 3× `KDAAttention` (gated delta-rule linear attention, sequential reference implementation, fixed-size state) + 1× MLA (Gated-MLA-lite via our existing MLA branch), final layer always MLA. No short-conv (documented simplification vs K3).
+- **`attn_residuals=True`** — Attention Residuals: each block's input is a learned softmax-weighted mix of the embedding and all previous block outputs (per-block pseudo-query vector).
+- **`moe_latent_dim`** — Stable LatentMoE-style shared down/up projections around routed+shared experts operating in latent space.
+- **`mlp_type="situ"`** — exact SiTU-GLU: `β₁·tanh(g/β₁)·σ(g) ⊙ β₂·tanh(u/β₂)` with β₁=4, β₂=25 (bounded output ≤100, ≈SwiGLU near origin).
+- **`moe_balance_mode="quantile"`** — per-expert score-quantile thresholds stored as the routing bias (vs DeepSeek-style `bias` nudging).
+
+Not implemented (scale-gated): Per-Head Muon/MuonClip optimizer, MXFP4 QAT, FlashKDA-class kernels (our KDA is a correctness reference loop), 1M-context training.
+
+## K3.1-Pro delta + code-level findings (studied 2026-12-13 from the HF repo)
+
+`moonshotai/Kimi-K3.1-Pro` (113 files; implementation in `transformers` as `kimi_k31`, repo ships config/tokenizer/processor code only):
+
+- **Gated DSA replaces Gated MLA** in the quarter layers: `dsa_config` lists 24 DSA layers (every 4th from layer 4, plus final 93), `index_topk=2048`, `index_head_dim=128`, `index_num_heads=32`, `index_rope_dim=0` — i.e. Kimi converged to the same sparse-attention endpoint as Qwen4 (indexer-selected tokens) for its global layers.
+- **MLA split formulation** in the remaining config surface: separate `qk_nope_head_dim` / `qk_rope_head_dim` (partial rotary by construction), `q_lora_rank=1536`, `kv_lora_rank=512`, `mla_use_nope`, `mla_use_output_gate`.
+- **MoE routing:** grouped top-k (`use_grouped_topk`, `num_expert_group`, `topk_group`), `moe_router_activation_func`, `moe_renormalize`, `routed_scaling_factor=1.0`, `latent_moe_use_norm=true`, `first_k_dense_replace=1`, `moe_layer_freq`.
+- **Activation:** `hidden_act="situ"` at text-config level with `activation_situ_beta=4.0`, `activation_situ_linear_beta=25.0` — SiTU is the default activation, not just experts.
+- **MTP:** `num_nextn_predict_layers` (next-N prediction heads, cf. Qwen4's 1-layer MTP).
+- **`encoding_k3.py` (741 lines) — XTML chat encoding:** same segment IR pattern as Qwen4's encoder (`EncodeSegment(text, allow_special)`), structural markers as tiktoken specials (`<|open|>`, `<|close|>`, `<|sep|>`, `<|end_of_msg|>`, `<|kimi_image_placeholder|>`) while user/tool text stays ordinary; thinking efforts validated as `{low, high, max}` in the encoder itself. (`configuration_kimi_k3.py`, 277 lines, defines `KimiLinearConfig` defaults.)
+- **Usage contract:** `reasoning_effort` (low/high/max, default max) + **preserved thinking history** — multi-turn calls must pass back the complete assistant message including `reasoning_content` and `tool_calls` verbatim.
+
+**OxLM takeaways:** (1) our hybrid should grow a `hybrid_dsa` variant (DSA quarters instead of MLA) — config in `docs/QWEN4_DESIGN.md` has the indexer field shapes; (2) segment-IR chat encoding with labels is now confirmed by *both* labs' shipped code — our SFT rendering should keep protocol-only specials (already does); (3) preserve-thinking multi-turn is the serving contract to copy when we ship chat inference.
