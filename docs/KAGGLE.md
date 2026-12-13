@@ -7,6 +7,24 @@ Pilot-20M config in `docs/PRETRAIN_CONFIG.md`. Plan: finish the tokenizer
 optional steps), upload the packed shards as a Kaggle Dataset, train in a
 GPU notebook.
 
+## Google Colab alternative (recommended first try)
+
+Colab's GPU image ships a CUDA PyTorch build and allows `git clone`, which
+avoids both Kaggle kernel failures we hit (no internet/DNS for clone, CPU
+torch wheel). Open directly in Colab:
+**https://colab.research.google.com/github/james3124/oxlm/blob/main/notebooks/colab_pilot.ipynb**
+
+1. Runtime → Change runtime type → **GPU (T4)**.
+2. Secrets (🔑 left sidebar): add `KAGGLE_API_TOKEN` — the notebook pulls the
+   private `cideagino/oxlm-packclean` dataset via `kagglehub`.
+   Fallback if the secret isn't set: download `data/colab_upload/packclean.zip`
+   (built locally, gitignored) and upload/unzip it in Colab's Files panel.
+3. Run cells top-to-bottom: GPU check → clone + `pip install -e .` → dataset
+   download → 2-step smoke → Pilot-20M. Download `pilot20m.pt` from the Files
+   panel before disconnecting (Colab disk is ephemeral, sessions drop when idle).
+
+The Kaggle path below remains supported (dataset + kernel push via API).
+
 ## 1. Prepare the upload (from this machine, once packclean exists)
 
 Upload a Kaggle Dataset containing:
