@@ -3,8 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nexai"
+name = "nexai-llm"
 version = "0.1.0"
+authors = [{ name = "james3124" }]
 description = "Build your own LLM — from-scratch GPT, byte-level BPE tokenizers (v2/v3), and a Rust code corpus"
 readme = "README.md"
 requires-python = ">=3.10"

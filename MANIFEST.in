@@ -1,0 +1,12 @@
+include README.md LICENSE pyproject.toml
+graft nexai
+graft tests
+graft scripts
+graft eval
+graft docs
+graft configs
+graft .github
+prune build
+prune dist
+global-exclude *.py[cod]
+global-exclude __pycache__
