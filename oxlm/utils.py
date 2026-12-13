@@ -29,13 +29,14 @@ def get_lr(it: int, max_lr: float, min_lr: float, warmup: int, decay_steps: int)
 
 
 @torch.no_grad()
-def estimate_loss(model, train_data, val_data, block_size, batch_size, iters, device):
+def estimate_loss(model, train_data, val_data, block_size, batch_size, iters, device,
+                  generator=None):
     model.eval()
     out = {}
     for name, data in [("train", train_data), ("val", val_data)]:
         losses = torch.zeros(iters)
         for k in range(iters):
-            x, y = get_batch(data, block_size, batch_size, device)
+            x, y = get_batch(data, block_size, batch_size, device, generator=generator)
             _, loss = model(x, y)
             losses[k] = loss.item()
         out[name] = losses.mean().item()

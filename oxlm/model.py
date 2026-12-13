@@ -29,6 +29,7 @@ from dataclasses import dataclass
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint as _ckpt
 
 
 @dataclass
@@ -380,11 +381,17 @@ class Block(nn.Module):
             self.mlp = SwiGLU(cfg)
         else:
             self.mlp = MLP(cfg)
+        self.gradient_checkpointing = False
 
-    def forward(self, x):
+    def _forward_inner(self, x):
         x = x + self.attn(self.ln1(x))
         x = x + self.mlp(self.ln2(x))
         return x
+
+    def forward(self, x):
+        if self.gradient_checkpointing and self.training:
+            return _ckpt(self._forward_inner, x, use_reentrant=False)
+        return self._forward_inner(x)
 
 
 class GPT(nn.Module):
@@ -408,6 +415,18 @@ class GPT(nn.Module):
         self.lm_head = nn.Linear(cfg.n_embd, cfg.vocab_size, bias=False)
         self.lm_head.weight = self.token_embedding.weight
         self.apply(self._init_weights)
+
+    def enable_gradient_checkpointing(self):
+        for block in self.blocks:
+            block.gradient_checkpointing = True
+        for block in self.mtp_blocks:
+            block.gradient_checkpointing = True
+
+    def disable_gradient_checkpointing(self):
+        for block in self.blocks:
+            block.gradient_checkpointing = False
+        for block in self.mtp_blocks:
+            block.gradient_checkpointing = False
 
     @staticmethod
     def _init_weights(module: nn.Module):

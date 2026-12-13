@@ -17,6 +17,7 @@ dependencies = []
 [project.optional-dependencies]
 train = ["torch>=2.0"]
 hub = ["huggingface_hub"]
+export = ["transformers", "safetensors"]
 dev = ["pytest"]
 
 [project.urls]

@@ -16,6 +16,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import builtins
 import json
 import math
 import os
@@ -25,7 +26,7 @@ from pathlib import Path
 import torch
 
 from .data import get_batch, split_train_val
-from .model import GPT, GPTConfig
+from .model import GPT, Block, GPTConfig
 from .tokenizers import load_train_tokenizer
 from .utils import get_device, get_lr, estimate_loss
 
@@ -52,6 +53,13 @@ def parse_args():
     p.add_argument("--save-every", type=int, default=0,
                    help="checkpoint to --out every N steps (0 = only at end). "
                         "A killed run then loses at most N steps of work.")
+    p.add_argument("--distributed", default="none", choices=["auto", "none", "ddp", "fsdp"],
+                   help="multi-GPU/process training via torchrun. auto = on if WORLD_SIZE>1.")
+    p.add_argument("--compile", action="store_true", help="wrap model with torch.compile")
+    p.add_argument("--grad-checkpoint", action="store_true",
+                   help="activation checkpointing per block (trades compute for memory)")
+    p.add_argument("--resume", default=None,
+                   help="checkpoint to resume from (weights+optimizer+scaler+step)")
     # Optional overrides
     for name, typ in [("block-size", int), ("n-layer", int), ("n-head", int),
                       ("n-embd", int), ("batch-size", int), ("warmup-steps", int)]:
@@ -94,12 +102,63 @@ def load_packed(meta_path: Path):
     return data, meta
 
 
+def distributed_info(env=None) -> dict:
+    """Parse torchrun env (WORLD_SIZE/RANK/LOCAL_RANK) into a plain dict."""
+    env = os.environ if env is None else env
+    rank = int(env.get("RANK", "0"))
+    return {
+        "world_size": int(env.get("WORLD_SIZE", "1")),
+        "rank": rank,
+        "local_rank": int(env.get("LOCAL_RANK", "0")),
+        "is_main": rank == 0,
+    }
+
+
+def strip_state_prefixes(state_dict: dict) -> dict:
+    """Remove DDP/FSDP/compile wrapper prefixes (_orig_mod./module.) from keys."""
+    out = {}
+    for k, v in state_dict.items():
+        while k.startswith("_orig_mod.") or k.startswith("module."):
+            k = k.split(".", 1)[1]
+        out[k] = v
+    return out
+
+
+def save_checkpoint(path, model, optimizer, scaler, cfg, tok, step, best_val=None):
+    """Save weights + optimizer + scaler (+best val) for exact resume."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    torch.save({
+        "model_state": model.state_dict(),
+        "optimizer_state": optimizer.state_dict() if optimizer is not None else None,
+        "scaler_state": scaler.state_dict() if scaler is not None else None,
+        "config": cfg.__dict__,
+        "tokenizer": tok.to_dict(),
+        "step": step,
+        "best_val": best_val,
+    }, path)
+    print(f"saved -> {path} (step {step})", flush=True)
+
+
 def main():
     args = parse_args()
     if args.threads > 0:
         torch.set_num_threads(args.threads)
-    torch.manual_seed(args.seed)
-    device = get_device(args.device)
+    dist_info = distributed_info()
+    use_dist = (args.distributed in ("ddp", "fsdp")
+                or (args.distributed == "auto" and dist_info["world_size"] > 1))
+    print = builtins.print if dist_info["is_main"] else (lambda *a, **k: None)  # noqa: A001
+    if use_dist:
+        import torch.distributed as dist
+
+        want_cuda = args.device in ("auto", "cuda") and torch.cuda.is_available()
+        dist.init_process_group("nccl" if want_cuda else "gloo",
+                                rank=dist_info["rank"], world_size=dist_info["world_size"])
+        device = f"cuda:{dist_info['local_rank']}" if want_cuda else "cpu"
+        print(f"distributed: {args.distributed} world={dist_info['world_size']} "
+              f"rank={dist_info['rank']} backend={dist.get_backend()} device={device}")
+    else:
+        device = get_device(args.device)
+    torch.manual_seed(args.seed + dist_info["rank"])
     cfgd = json.loads(Path(args.config).read_text()) if Path(args.config).exists() else {}
 
     def pick(flag, key, default):
@@ -154,6 +213,7 @@ def main():
         ssa_sinks=arch("ssa_sinks", args.ssa_sinks, 4),
         norm_type=arch("norm_type", args.norm_type, "layer"),
         pos_type=arch("pos_type", args.pos_type, "learned"),
+        rope_theta=cfgd.get("rope_theta", 10000.0),
         mlp_type=arch("mlp_type", args.mlp_type, "gelu"),
         mlp_hidden_dim=arch("mlp_hidden_dim", args.mlp_hidden_dim, None),
     )
@@ -164,6 +224,35 @@ def main():
     print(f"arch : attn={cfg.attn_type} kv_heads={cfg.n_kv_heads} "
           f"kv_latent={cfg.kv_latent_dim} mtp_depth={cfg.mtp_depth} (w={cfg.mtp_weight}) "
           f"moe_experts={cfg.moe_experts} topk={cfg.moe_topk} shared={cfg.moe_shared_experts}")
+
+    is_cuda = str(device).startswith("cuda")
+    amp_t = torch.bfloat16 if args.amp_dtype == "bf16" else torch.float16
+    core_model = model
+    if args.grad_checkpoint:
+        core_model.enable_gradient_checkpointing()
+    if use_dist:
+        if args.distributed == "fsdp":
+            from functools import partial
+
+            from torch.distributed.fsdp import FullyShardedDataParallel as FSDP, MixedPrecision
+            from torch.distributed.fsdp.wrap import transformer_auto_wrap_policy
+
+            mp = MixedPrecision(param_dtype=amp_t, reduce_dtype=amp_t, buffer_dtype=amp_t) if is_cuda else None
+            model = FSDP(
+                model,
+                auto_wrap_policy=partial(transformer_auto_wrap_policy,
+                                         transformer_layer_cls={Block}),
+                mixed_precision=mp,
+                device_id=dist_info["local_rank"] if is_cuda else None,
+            )
+        else:
+            from torch.nn.parallel import DistributedDataParallel as DDP
+
+            model = DDP(model, device_ids=[dist_info["local_rank"]] if is_cuda else None)
+        print(f"wrapped with {args.distributed}")
+    if args.compile:
+        model = torch.compile(model)
+        print("wrapped with torch.compile")
 
     batch_size = pick(args, "batch-size", 32)
     lr = args.learning_rate or cfgd.get("learning_rate", 3e-3)
@@ -187,43 +276,58 @@ def main():
     # fp16 autocast NEEDS a GradScaler (bf16 does not): without scaling, fp16
     # grads underflow then overflow -> the pilot run diverged (loss 9.7 -> 93).
     amp_dtype = torch.bfloat16 if args.amp_dtype == "bf16" else torch.float16
-    scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda" and args.amp_dtype == "fp16"))
+    scaler = torch.amp.GradScaler("cuda", enabled=(is_cuda and args.amp_dtype == "fp16"))
     best_val = [float("inf")]
+    start_step = 0
+    if args.resume:
+        ckpt = torch.load(args.resume, map_location=device, weights_only=False)
+        missing, unexpected = core_model.load_state_dict(
+            strip_state_prefixes(ckpt["model_state"]), strict=False)
+        if missing:
+            print(f"resume: missing keys {missing[:5]}{'...' if len(missing) > 5 else ''}")
+        if unexpected:
+            print(f"resume: unexpected keys {unexpected[:5]}{'...' if len(unexpected) > 5 else ''}")
+        if ckpt.get("optimizer_state") is not None:
+            opt.load_state_dict(ckpt["optimizer_state"])
+        if ckpt.get("scaler_state") is not None:
+            scaler.load_state_dict(ckpt["scaler_state"])
+        start_step = int(ckpt.get("step", 0))
+        if ckpt.get("best_val") is not None:
+            best_val[0] = float(ckpt["best_val"])
+        diffs = {k: (cfg.__dict__[k], v) for k, v in ckpt.get("config", {}).items()
+                 if k in cfg.__dict__ and cfg.__dict__[k] != v}
+        print(f"resumed from {args.resume} at step {start_step} (best_val={best_val[0]:.4f})"
+              + (f" config diffs: {diffs}" if diffs else ""))
 
     def save_ckpt(path, step):
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        torch.save({
-            "model_state": model.state_dict(),
-            "config": cfg.__dict__,
-            "tokenizer": tok.to_dict(),
-            "step": step,
-        }, path)
-        print(f"saved -> {path} (step {step})", flush=True)
+        save_checkpoint(path, model, opt, scaler, cfg, tok, step, best_val[0])
 
     model.train()
     t0 = time.time()
-    for step in range(args.steps + 1):
+    for step in range(start_step, args.steps + 1):
         cur_lr = get_lr(step, lr, min_lr, warmup, args.steps)
         for g in opt.param_groups:
             g["lr"] = cur_lr
         if step % eval_every == 0 or step == args.steps:
             losses = estimate_loss(model, train_data, val_data, cfg.block_size,
-                                   batch_size, eval_iters, device)
+                                   batch_size, eval_iters, device,
+                                   generator=torch.Generator().manual_seed(1234))
             elapsed = time.time() - t0
             print(f"step {step:5d} | train {losses['train']:.4f} | val {losses['val']:.4f} "
                   f"| lr {cur_lr:.2e} | {elapsed:.1f}s")
             model.train()
-            if losses["val"] < best_val[0]:  # best-val checkpoint survives later divergence
+            if dist_info["is_main"] and losses["val"] < best_val[0]:  # best-val checkpoint survives divergence
                 best_val[0] = losses["val"]
                 out_p = Path(args.out)
                 save_ckpt(str(out_p.parent / f"{out_p.stem}_best{out_p.suffix}"), step)
         if args.save_every and 0 < step < args.steps and step % args.save_every == 0:
-            save_ckpt(args.out, step)
+            if dist_info["is_main"]:
+                save_ckpt(args.out, step)
             model.train()
         if step == args.steps:
             break
         x, y = get_batch(train_data, cfg.block_size, batch_size, device)
-        with torch.autocast(device_type="cuda", dtype=amp_dtype) if device == "cuda" \
+        with torch.autocast(device_type="cuda", dtype=amp_dtype) if is_cuda \
                 else torch.autocast(device_type="cpu", enabled=False):
             _, loss = model(x, y)
         opt.zero_grad(set_to_none=True)
@@ -234,11 +338,16 @@ def main():
         scaler.step(opt)
         scaler.update()
 
-    save_ckpt(args.out, args.steps)
+    if dist_info["is_main"]:
+        save_ckpt(args.out, args.steps)
+        ctx = torch.zeros((1, 1), dtype=torch.long, device=device)
+        out = core_model.generate(ctx, max_new_tokens=300, temperature=0.8, top_k=40)
+        print("\n--- sample generation ---\n" + tok.decode(out[0].tolist()) + "\n--- end ---")
+    if use_dist:
+        import torch.distributed as dist
 
-    ctx = torch.zeros((1, 1), dtype=torch.long, device=device)
-    out = model.generate(ctx, max_new_tokens=300, temperature=0.8, top_k=40)
-    print("\n--- sample generation ---\n" + tok.decode(out[0].tolist()) + "\n--- end ---")
+        if dist.is_initialized():
+            dist.destroy_process_group()
 
 
 if __name__ == "__main__":
