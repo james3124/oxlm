@@ -1,0 +1,14 @@
+import glob, json, os
+
+candidates = glob.glob('/kaggle/input/**/packclean.meta.json', recursive=True)
+print('found:', candidates)
+
+if not candidates:
+    print('--- /kaggle/input tree ---')
+    for root, dirs, files in os.walk('/kaggle/input'):
+        print(root, files[:5])
+    raise SystemExit('Dataset not attached - use Add Data (right sidebar) -> cideagino/oxlm-packclean')
+
+META = candidates[0]
+meta = json.load(open(META))
+print(f"tokens: {meta['tokens']:,} docs: {meta['docs']:,} vocab: {meta['vocab_size']}")
