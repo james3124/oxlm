@@ -25,6 +25,8 @@ torch wheel). Open directly in Colab:
 
 The Kaggle path below remains supported (dataset + kernel push via API).
 
+**v3 status (2026-12-13):** dataset `cideagino/oxlm-packclean` v3 uploaded (code zip from oxlm `463cfb5` + unchanged packclean shards), kernel `cideagino/oxlm-pilot-training` **version 4** pushed (QUEUED at push time). Fixed recipe: GradScaler+fp16, LR 0.0006, RMSNorm/RoPE/SwiGLU/QK-norm, best-val checkpointing — v2 diverged (loss 9.76→92.85) under fp16 without scaler and its checkpoint is unusable. Watch at https://www.kaggle.com/code/cideagino/oxlm-pilot-training ; checkpoints land in the kernel Output (`pilot20m.pt` + `pilot20m_best.pt` + log). Download outputs when complete, then evaluate before any Phase 6 (SFT/GRPO) work.
+
 ## 1. Prepare the upload (from this machine, once packclean exists)
 
 Upload a Kaggle Dataset containing:
