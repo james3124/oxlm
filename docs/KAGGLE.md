@@ -19,6 +19,13 @@ repo package (`oxlm/data/`), so in the notebook it's just
 
 ## 2. Notebook setup (GPU accelerator on, internet optional)
 
+**Fastest path:** open the prepared notebook [`notebooks/kaggle_pilot.ipynb`](../notebooks/kaggle_pilot.ipynb)
+in this repo — copy its cells into a new Kaggle notebook (GPU T4 x2, internet
+on), attach the shards dataset, run top-to-bottom: GPU check → clone +
+`pip install -e .` → locate `packclean.meta.json` under `/kaggle/input/` →
+bundled-tokenizer check → 2-step GPU smoke → Pilot-20M training cell.
+The manual steps below are the same thing spelled out.
+
 ```python
 import torch
 print(torch.__version__, torch.cuda.is_available())
