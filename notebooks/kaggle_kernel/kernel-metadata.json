@@ -1,5 +1,5 @@
 {
-  "id": "cideagino/oxlm-pilot",
+  "id": "cideagino/oxlm-pilot-training",
   "title": "oxlm pilot training",
   "code_file": "pilot.ipynb",
   "language": "python",
@@ -7,7 +7,7 @@
   "is_private": "true",
   "enable_gpu": "true",
   "enable_tpu": "false",
-  "enable_internet": "true",
+  "enable_internet": "false",
   "machine_shape": "NvidiaTeslaT4",
   "dataset_sources": ["cideagino/oxlm-packclean"],
   "competition_sources": [],
