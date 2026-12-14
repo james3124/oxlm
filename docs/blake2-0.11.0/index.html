@@ -1,0 +1,173 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="RustCrypto: BLAKE2"><title>blake2 - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="/-/rustdoc.static/${f}">`).join(""))</script><link rel="stylesheet" href="/-/rustdoc.static/normalize-9960930a.css"><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/vendored.css" media="all" /><link rel="stylesheet" href="/-/rustdoc.static/rustdoc-009149e2.css"><meta name="rustdoc-vars" data-root-path="../" data-static-root-path="/-/rustdoc.static/" data-current-crate="blake2" data-themes="" data-resource-suffix="-20261018-1.101.0-nightly-b6eeb93c9" data-rustdoc-version="1.101.0-nightly (b6eeb93c9 2026-10-18)" data-channel="nightly" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="/-/rustdoc.static/storage-41dd4d93.js"></script><script defer src="../crates-20261018-1.101.0-nightly-b6eeb93c9.js"></script><script defer src="/-/rustdoc.static/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="/-/rustdoc.static/noscript-9f56287d.css"></noscript><link rel="icon" href="https://raw.githubusercontent.com/RustCrypto/media/6ee8e381/logo.svg"><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/rustdoc-2025-08-20.css" media="all" /><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/font-awesome.css" media="all" />
+
+<link rel="search" href="/-/static/v/27622cec67cb6aab/opensearch.xml" type="application/opensearchdescription+xml" title="Docs.rs" />
+
+<script type="text/javascript">(function() {
+    function applyTheme(theme) {
+        if (theme) {
+            document.documentElement.dataset.docsRsTheme = theme;
+        }
+    }
+
+    window.addEventListener("storage", ev => {
+        if (ev.key === "rustdoc-theme") {
+            applyTheme(ev.newValue);
+        }
+    });
+
+    // see ./storage-change-detection.html for details
+    window.addEventListener("message", ev => {
+        if (ev.data && ev.data.storage && ev.data.storage.key === "rustdoc-theme") {
+            applyTheme(ev.data.storage.value);
+        }
+    });
+
+    applyTheme(window.localStorage.getItem("rustdoc-theme"));
+})();</script></head><body class="rustdoc-page">
+<div class="nav-container">
+    <div class="container">
+        <div class="pure-menu pure-menu-horizontal" role="navigation" aria-label="Main navigation">
+            <form action="/releases/search"
+                  method="GET"
+                  id="nav-search-form"
+                  class="landing-search-form-nav  ">
+
+                
+                <a href="/" class="pure-menu-heading pure-menu-link docsrs-logo" aria-label="Docs.rs">
+                    <span title="Docs.rs"><span class="fa fa-solid fa-cubes " aria-hidden="true"></span></span>
+                    <span class="title">Docs.rs</span>
+                </a><ul class="pure-menu-list shrinkable">
+    <script id="crate-metadata" type="application/json">
+        
+        {
+            "name": "blake2",
+            "version": "0.11.0",
+            "permalink": "/blake2/0.11.0/blake2/"
+        }
+    </script><li class="pure-menu-item pure-menu-has-children crate-dropdown"><a href="/crate/blake2/0.11.0" class="pure-menu-link crate-name" title="BLAKE2 hash functions">
+                <span class="fa fa-solid fa-cube " aria-hidden="true"></span>
+                <span class="title">blake2-0.11.0</span>
+            </a><div class="pure-menu-children package-details-menu" id="crate-details-menu" data-url="/crate/blake2/0.11.0/menus/details/blake2/">
+                <span class="rotate"><span class="fa fa-solid fa-spinner " aria-hidden="true"></span></span>
+            </div>
+        </li><li class="pure-menu-item pure-menu-has-children">
+                <a href="#" class="pure-menu-link" aria-label="Platform">
+                    <span class="fa fa-solid fa-gears " aria-hidden="true"></span>
+                    <span class="title">Platform</span>
+                </a>
+
+                
+                <ul class="pure-menu-children" id="platforms" data-url="/crate/blake2/0.11.0/menus/platforms/blake2/"><li class="pure-menu-item">
+            <a href="/crate/blake2/0.11.0/target-redirect/blake2/" class="pure-menu-link" data-fragment="retain" rel="nofollow">x86_64-unknown-linux-gnu</a>
+        </li></ul>
+            </li><li class="pure-menu-item">
+                <a href="/crate/blake2/0.11.0/features" title="Browse available feature flags of blake2-0.11.0" class="pure-menu-link">
+                    <span class="fa fa-solid fa-flag " aria-hidden="true"></span>
+                    <span class="title">Feature flags</span>
+                </a>
+            </li>
+        
+    
+    <li id="crate-warnings" class="pure-menu-item hidden" data-url="/-/partial/crate-warnings/blake2/0.11.0/"></li>
+</ul><div class="spacer"></div>
+                
+                <div id="abnormalities" class="hidden"></div>
+
+                <ul class="pure-menu-list">
+                    <li class="pure-menu-item pure-menu-has-children">
+                        <a href="#" class="pure-menu-link" aria-label="docs.rs">docs.rs</a>
+                        <ul class="pure-menu-children aligned-icons"><li class="pure-menu-item"><a class="pure-menu-link" href="/about"><span class="fa fa-solid fa-circle-info " aria-hidden="true"></span> About docs.rs</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/badges"><span class="fa fa-brands fa-fonticons " aria-hidden="true"></span> Badges</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/builds"><span class="fa fa-solid fa-gears " aria-hidden="true"></span> Builds</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/metadata"><span class="fa fa-solid fa-table " aria-hidden="true"></span> Metadata</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/redirections"><span class="fa fa-solid fa-road " aria-hidden="true"></span> Shorthand URLs</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/download"><span class="fa fa-solid fa-download " aria-hidden="true"></span> Download</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/rustdoc-json"><span class="fa fa-solid fa-file-code " aria-hidden="true"></span> Rustdoc JSON</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/releases/queue"><span class="fa fa-solid fa-gears " aria-hidden="true"></span> Build queue</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="https://foundation.rust-lang.org/policies/privacy-policy/#docs.rs" target="_blank"><span class="fa fa-solid fa-shield-halved " aria-hidden="true"></span> Privacy policy</a></li>
+                        </ul>
+                    </li>
+                </ul>
+                <ul class="pure-menu-list"><li class="pure-menu-item pure-menu-has-children">
+                        <a href="#" class="pure-menu-link" aria-label="Rust">Rust</a>
+                        <ul class="pure-menu-children">
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://www.rust-lang.org/" target="_blank">Rust website</a></li>
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/book/" target="_blank">The Book</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/std/" target="_blank">Standard Library API Reference</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/rust-by-example/" target="_blank">Rust by Example</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/cargo/guide/" target="_blank">The Cargo Guide</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/nightly/clippy" target="_blank">Clippy Documentation</a></li>
+                        </ul>
+                    </li>
+                </ul>
+                
+                <div id="search-input-nav">
+                    <label for="nav-search">
+                        <span class="fa fa-solid fa-magnifying-glass " aria-hidden="true"></span>
+                    </label>
+
+                    
+                    
+                    <input id="nav-search" name="query" type="text" aria-label="Find crate by search query" tabindex="-1"
+                        placeholder="Find crate"
+                        >
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<div id="alerts" class="hidden"></div><div class="rustdoc mod crate container-rustdoc" id="rustdoc_body_wrapper" tabindex="-1"><script async src="/-/static/v/27622cec67cb6aab/menu.js"></script>
+
+<iframe src="/-/storage-change-detection.html" width="0" height="0" style="display: none"></iframe><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate blake2</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><a class="logo-container" href="../blake2/index.html"><img src="https://raw.githubusercontent.com/RustCrypto/media/6ee8e381/logo.svg" alt="logo"></a><h2><a href="../blake2/index.html">blake2</a><span class="version">0.11.0</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#rustcrypto-blake2" title="RustCrypto: BLAKE2">RustCrypto: BLAKE2</a><ul><li><a href="#examples" title="Examples">Examples</a></li><li><a href="#license" title="License">License</a></li></ul></li></ul><h3><a href="#reexports">Crate Items</a></h3><ul class="block"><li><a href="#reexports" title="Re-exports">Re-exports</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#traits" title="Traits">Traits</a></li><li><a href="#types" title="Type Aliases">Type Aliases</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>blake2</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/blake2/lib.rs.html#1-132">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><h2 id="rustcrypto-blake2"><a class="doc-anchor" href="#rustcrypto-blake2">§</a>RustCrypto: BLAKE2</h2>
+<p><a href="https://crates.io/crates/blake2"><img src="https://img.shields.io/crates/v/blake2.svg" alt="crate" /></a>
+<a href="https://docs.rs/blake2/"><img src="https://docs.rs/blake2/badge.svg" alt="Docs" /></a>
+<a href="https://github.com/RustCrypto/hashes/actions/workflows/blake2.yml?query=branch:master"><img src="https://github.com/RustCrypto/hashes/actions/workflows/blake2.yml/badge.svg?branch=master" alt="Build Status" /></a>
+<img src="https://img.shields.io/badge/license-Apache2.0/MIT-blue.svg" alt="Apache2/MIT licensed" />
+<img src="https://img.shields.io/badge/rustc-1.85+-blue.svg" alt="Rust Version" />
+<a href="https://rustcrypto.zulipchat.com/#narrow/stream/260041-hashes"><img src="https://img.shields.io/badge/zulip-join_chat-blue.svg" alt="Project Chat" /></a></p>
+<p>Pure Rust implementation of the <a href="https://blake2.net/">BLAKE2</a> hash function family.</p>
+<h3 id="examples"><a class="doc-anchor" href="#examples">§</a>Examples</h3><h4 id="fixed-output-size"><a class="doc-anchor" href="#fixed-output-size">§</a>Fixed output size</h4>
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>blake2::{Blake2b512, Blake2s256, Digest};
+<span class="kw">use </span>hex_literal::hex;
+
+<span class="comment">// create a Blake2b512 object
+</span><span class="kw">let </span><span class="kw-2">mut </span>hasher = Blake2b512::new();
+
+<span class="comment">// write input message
+</span>hasher.update(<span class="string">b"hello world"</span>);
+
+<span class="comment">// read hash digest and consume hasher
+</span><span class="kw">let </span>hash = hasher.finalize();
+<span class="macro">assert_eq!</span>(hash, <span class="macro">hex!</span>(
+    <span class="string">"021ced8799296ceca557832ab941a50b4a11f83478cf141f51f933f653ab9fbc"
+    "c05a037cddbed06e309bf334942c4e58cdf1a46e237911ccd7fcf9787cbc7fd0"
+</span>));
+
+<span class="comment">// same example for Blake2s256:
+</span><span class="kw">let </span><span class="kw-2">mut </span>hasher = Blake2s256::new();
+hasher.update(<span class="string">b"hello world"</span>);
+<span class="kw">let </span>hash = hasher.finalize();
+<span class="macro">assert_eq!</span>(hash, <span class="macro">hex!</span>(<span class="string">"9aec6806794561107e594b1f6a8a6b0c92a0cba9acf5e5e93cca06f781813b0b"</span>));</code></pre></div>
+<p>See the <a href="https://docs.rs/digest"><code>digest</code></a> crate docs for additional examples.</p>
+<h4 id="variable-output-size"><a class="doc-anchor" href="#variable-output-size">§</a>Variable output size</h4>
+<p>This implementation supports output sizes variable at compile time:</p>
+
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>blake2::{Blake2b, Digest, digest::consts::U10};
+<span class="kw">use </span>hex_literal::hex;
+
+<span class="kw">type </span>Blake2b80 = Blake2b&lt;U10&gt;;
+
+<span class="kw">let </span><span class="kw-2">mut </span>hasher = Blake2b80::new();
+hasher.update(<span class="string">b"my_input"</span>);
+<span class="kw">let </span>res = hasher.finalize();
+<span class="macro">assert_eq!</span>(res, <span class="macro">hex!</span>(<span class="string">"2cc55c84e416924e6400"</span>));</code></pre></div><h3 id="license"><a class="doc-anchor" href="#license">§</a>License</h3>
+<p>The crate is licensed under either of:</p>
+<ul>
+<li><a href="http://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a></li>
+<li><a href="http://opensource.org/licenses/MIT">MIT license</a></li>
+</ul>
+<p>at your option.</p>
+<h4 id="contribution"><a class="doc-anchor" href="#contribution">§</a>Contribution</h4>
+<p>Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
+dual licensed as above, without any additional terms or conditions.</p>
+</div></details><h2 id="reexports" class="section-header">Re-exports<a href="#reexports" class="anchor">§</a></h2><dl class="item-table reexports"><dt id="reexport.self"><code>pub use <a class="mod" href="https://docs.rs/digest/0.11.3/x86_64-unknown-linux-gnu/digest/index.html" title="mod digest">self</a>;</code></dt></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Blake2b.html" title="struct blake2::Blake2b">Blake2b</a></dt><dd>BLAKE2b generic over output size.</dd><dt><a class="struct" href="struct.Blake2bMac.html" title="struct blake2::Blake2bMac">Blake2b<wbr>Mac</a></dt><dd>Blake2b MAC function</dd><dt><a class="struct" href="struct.Blake2bVarCore.html" title="struct blake2::Blake2bVarCore">Blake2b<wbr>VarCore</a></dt><dd>Blake2b instance with a variable output.</dd><dt><a class="struct" href="struct.Blake2s.html" title="struct blake2::Blake2s">Blake2s</a></dt><dd>BLAKE2s generic over output size.</dd><dt><a class="struct" href="struct.Blake2sMac.html" title="struct blake2::Blake2sMac">Blake2s<wbr>Mac</a></dt><dd>Blake2s MAC function</dd><dt><a class="struct" href="struct.Blake2sVarCore.html" title="struct blake2::Blake2sVarCore">Blake2s<wbr>VarCore</a></dt><dd>Blake2s instance with a variable output.</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.Digest.html" title="trait blake2::Digest">Digest</a></dt><dd>Convenience wrapper trait covering functionality of cryptographic hash
+functions with fixed output size.</dd></dl><h2 id="types" class="section-header">Type Aliases<a href="#types" class="anchor">§</a></h2><dl class="item-table"><dt><a class="type" href="type.Blake2b128.html" title="type blake2::Blake2b128">Blake2b128</a></dt><dd>BLAKE2b-128 hasher state.</dd><dt><a class="type" href="type.Blake2b256.html" title="type blake2::Blake2b256">Blake2b256</a></dt><dd>BLAKE2b-256 hasher state.</dd><dt><a class="type" href="type.Blake2b512.html" title="type blake2::Blake2b512">Blake2b512</a></dt><dd>BLAKE2b-512 hasher state.</dd><dt><a class="type" href="type.Blake2bMac512.html" title="type blake2::Blake2bMac512">Blake2b<wbr>Mac512</a></dt><dd>BLAKE2b-512 MAC state.</dd><dt><a class="type" href="type.Blake2s128.html" title="type blake2::Blake2s128">Blake2s128</a></dt><dd>BLAKE2s-128 hasher state.</dd><dt><a class="type" href="type.Blake2s256.html" title="type blake2::Blake2s256">Blake2s256</a></dt><dd>BLAKE2s-256 hasher state.</dd><dt><a class="type" href="type.Blake2sMac256.html" title="type blake2::Blake2sMac256">Blake2s<wbr>Mac256</a></dt><dd>BLAKE2s-256 MAC state.</dd></dl></section></div></main></div></body></html>

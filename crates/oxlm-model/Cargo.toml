@@ -1,0 +1,13 @@
+[package]
+name = "oxlm-model"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "OxLM GPT model in Rust (candle): all Python architecture variants, training primitives, checkpoints"
+
+[dependencies]
+candle-core = { workspace = true }
+candle-nn = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rand = { workspace = true }

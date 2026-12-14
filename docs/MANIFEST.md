@@ -7,6 +7,12 @@
 | serde_json | (crate) / 1.0.157 | https://docs.rs/serde_json/1.0.157/serde_json/ | Individual pages | 2026-12-14 | docs/serde_json-1.0.157/ | ~136 KiB (4 pages) |
 | fancy-regex | (crate) / 0.21.0 | https://docs.rs/fancy-regex/0.21.0/fancy_regex/ | Individual pages | 2026-12-14 | docs/fancy-regex-0.21.0/ | ~186 KiB (2 pages) |
 | serde | (crate) / 1.0.230 | https://docs.rs/serde/1.0.230/serde/ | Individual pages | 2026-12-14 | docs/serde-1.0.230/ | ~19 KiB (1 page) |
+| rand | (crate) / 0.10.5 | https://docs.rs/rand/0.10.5/rand/ | Individual pages | 2026-12-14 | docs/rand-0.10.5/ | ~239 KiB (6 pages: index, Rng, RngExt, SeedableRng, StdRng, random) |
+| candle (safetensors API) | (crate dep of candle-core) / via candle-core 0.11.1 | candle_core::safetensors module (see candle docs) | (via candle-core source) | 2026-12-14 | docs/candle-0.11.1/ | covered by candle-core entry above |
+| sha2 | (crate) / 0.11.3 | https://docs.rs/sha2/0.11.3/sha2/ | Individual pages | 2026-12-14 | docs/sha2-0.11.3/ | ~142 KiB (2 pages) |
+| blake2 | (crate) / 0.11.0 | https://docs.rs/blake2/0.11.0/blake2/ | Individual pages | 2026-12-14 | docs/blake2-0.11.0/ | ~18 KiB (1 page) |
+| clap | (crate) / 4.6.10 | https://docs.rs/clap/4.6.10/clap/ | Individual pages | 2026-12-14 | docs/clap-4.6.10/ | ~28 KiB (1 page) |
+| ureq | (crate) / 3.6.0 | https://docs.rs/ureq/3.6.0/ureq/ | Individual pages | 2026-12-14 | docs/ureq-3.6.0/ | ~50 KiB (1 page) |
 
 Notes:
 
