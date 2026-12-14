@@ -1,0 +1,134 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="candle-nn"><title>candle_nn - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="/-/rustdoc.static/${f}">`).join(""))</script><link rel="stylesheet" href="/-/rustdoc.static/normalize-9960930a.css"><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/vendored.css" media="all" /><link rel="stylesheet" href="/-/rustdoc.static/rustdoc-009149e2.css"><meta name="rustdoc-vars" data-root-path="../" data-static-root-path="/-/rustdoc.static/" data-current-crate="candle_nn" data-themes="" data-resource-suffix="-20261029-1.101.0-nightly-92b5b8c87" data-rustdoc-version="1.101.0-nightly (92b5b8c87 2026-10-29)" data-channel="nightly" data-search-js="search-835b9732.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="/-/rustdoc.static/storage-41dd4d93.js"></script><script defer src="../crates-20261029-1.101.0-nightly-92b5b8c87.js"></script><script defer src="/-/rustdoc.static/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="/-/rustdoc.static/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="/-/rustdoc.static/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="/-/rustdoc.static/favicon-044be391.svg"><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/rustdoc-2025-08-20.css" media="all" /><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/font-awesome.css" media="all" />
+
+<link rel="search" href="/-/static/v/27622cec67cb6aab/opensearch.xml" type="application/opensearchdescription+xml" title="Docs.rs" />
+
+<script type="text/javascript">(function() {
+    function applyTheme(theme) {
+        if (theme) {
+            document.documentElement.dataset.docsRsTheme = theme;
+        }
+    }
+
+    window.addEventListener("storage", ev => {
+        if (ev.key === "rustdoc-theme") {
+            applyTheme(ev.newValue);
+        }
+    });
+
+    // see ./storage-change-detection.html for details
+    window.addEventListener("message", ev => {
+        if (ev.data && ev.data.storage && ev.data.storage.key === "rustdoc-theme") {
+            applyTheme(ev.data.storage.value);
+        }
+    });
+
+    applyTheme(window.localStorage.getItem("rustdoc-theme"));
+})();</script></head><body class="rustdoc-page">
+<div class="nav-container">
+    <div class="container">
+        <div class="pure-menu pure-menu-horizontal" role="navigation" aria-label="Main navigation">
+            <form action="/releases/search"
+                  method="GET"
+                  id="nav-search-form"
+                  class="landing-search-form-nav  ">
+
+                
+                <a href="/" class="pure-menu-heading pure-menu-link docsrs-logo" aria-label="Docs.rs">
+                    <span title="Docs.rs"><span class="fa fa-solid fa-cubes " aria-hidden="true"></span></span>
+                    <span class="title">Docs.rs</span>
+                </a><ul class="pure-menu-list shrinkable">
+    <script id="crate-metadata" type="application/json">
+        
+        {
+            "name": "candle-nn",
+            "version": "0.11.1",
+            "permalink": "/candle-nn/0.11.1/candle_nn/"
+        }
+    </script><li class="pure-menu-item pure-menu-has-children crate-dropdown"><a href="/crate/candle-nn/0.11.1" class="pure-menu-link crate-name" title="Minimalist ML framework.">
+                <span class="fa fa-solid fa-cube " aria-hidden="true"></span>
+                <span class="title">candle-nn-0.11.1</span>
+            </a><div class="pure-menu-children package-details-menu" id="crate-details-menu" data-url="/crate/candle-nn/0.11.1/menus/details/candle_nn/">
+                <span class="rotate"><span class="fa fa-solid fa-spinner " aria-hidden="true"></span></span>
+            </div>
+        </li><li class="pure-menu-item pure-menu-has-children">
+                <a href="#" class="pure-menu-link" aria-label="Platform">
+                    <span class="fa fa-solid fa-gears " aria-hidden="true"></span>
+                    <span class="title">Platform</span>
+                </a>
+
+                
+                <ul class="pure-menu-children" id="platforms" data-url="/crate/candle-nn/0.11.1/menus/platforms/candle_nn/"><li class="pure-menu-item">
+            <a href="/crate/candle-nn/0.11.1/target-redirect/candle_nn/" class="pure-menu-link" data-fragment="retain" rel="nofollow">x86_64-unknown-linux-gnu</a>
+        </li></ul>
+            </li><li class="pure-menu-item">
+                <a href="/crate/candle-nn/0.11.1/features" title="Browse available feature flags of candle-nn-0.11.1" class="pure-menu-link">
+                    <span class="fa fa-solid fa-flag " aria-hidden="true"></span>
+                    <span class="title">Feature flags</span>
+                </a>
+            </li>
+        
+    
+    <li id="crate-warnings" class="pure-menu-item hidden" data-url="/-/partial/crate-warnings/candle-nn/0.11.1/"></li>
+</ul><div class="spacer"></div>
+                
+                <div id="abnormalities" class="hidden"></div>
+
+                <ul class="pure-menu-list">
+                    <li class="pure-menu-item pure-menu-has-children">
+                        <a href="#" class="pure-menu-link" aria-label="docs.rs">docs.rs</a>
+                        <ul class="pure-menu-children aligned-icons"><li class="pure-menu-item"><a class="pure-menu-link" href="/about"><span class="fa fa-solid fa-circle-info " aria-hidden="true"></span> About docs.rs</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/badges"><span class="fa fa-brands fa-fonticons " aria-hidden="true"></span> Badges</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/builds"><span class="fa fa-solid fa-gears " aria-hidden="true"></span> Builds</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/metadata"><span class="fa fa-solid fa-table " aria-hidden="true"></span> Metadata</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/redirections"><span class="fa fa-solid fa-road " aria-hidden="true"></span> Shorthand URLs</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/download"><span class="fa fa-solid fa-download " aria-hidden="true"></span> Download</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/rustdoc-json"><span class="fa fa-solid fa-file-code " aria-hidden="true"></span> Rustdoc JSON</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/releases/queue"><span class="fa fa-solid fa-gears " aria-hidden="true"></span> Build queue</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="https://foundation.rust-lang.org/policies/privacy-policy/#docs.rs" target="_blank"><span class="fa fa-solid fa-shield-halved " aria-hidden="true"></span> Privacy policy</a></li>
+                        </ul>
+                    </li>
+                </ul>
+                <ul class="pure-menu-list"><li class="pure-menu-item pure-menu-has-children">
+                        <a href="#" class="pure-menu-link" aria-label="Rust">Rust</a>
+                        <ul class="pure-menu-children">
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://www.rust-lang.org/" target="_blank">Rust website</a></li>
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/book/" target="_blank">The Book</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/std/" target="_blank">Standard Library API Reference</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/rust-by-example/" target="_blank">Rust by Example</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/cargo/guide/" target="_blank">The Cargo Guide</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/nightly/clippy" target="_blank">Clippy Documentation</a></li>
+                        </ul>
+                    </li>
+                </ul>
+                
+                <div id="search-input-nav">
+                    <label for="nav-search">
+                        <span class="fa fa-solid fa-magnifying-glass " aria-hidden="true"></span>
+                    </label>
+
+                    
+                    
+                    <input id="nav-search" name="query" type="text" aria-label="Find crate by search query" tabindex="-1"
+                        placeholder="Find crate"
+                        >
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<div id="alerts" class="hidden"></div><div class="rustdoc mod crate container-rustdoc" id="rustdoc_body_wrapper" tabindex="-1"><script async src="/-/static/v/27622cec67cb6aab/menu.js"></script>
+
+<iframe src="/-/storage-change-detection.html" width="0" height="0" style="display: none"></iframe><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate candle_nn</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../candle_nn/index.html">candle_<wbr>nn</a><span class="version">0.11.1</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#other-crates" title="Other Crates">Other Crates</a></li></ul><h3><a href="#reexports">Crate Items</a></h3><ul class="block"><li><a href="#reexports" title="Re-exports">Re-exports</a></li><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#traits" title="Traits">Traits</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>candle_<wbr>nn</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/candle_nn/lib.rs.html#1-68">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>candle-nn</p>
+<h3 id="other-crates"><a class="doc-anchor" href="#other-crates">§</a>Other Crates</h3>
+<p>Candle consists of a number of crates. This crate holds structs and functions
+that allow you to build and train neural nets. You may wish
+to look at the docs for the other crates which can be found here:</p>
+<ul>
+<li><a href="https://docs.rs/candle-core/">candle-core</a>. Core Datastructures and DataTypes.</li>
+<li><a href="https://docs.rs/candle-nn/">candle-nn</a>. Building blocks for Neural Nets.</li>
+<li><a href="https://docs.rs/candle-datasets/">candle-datasets</a>. Rust access to commonly used Datasets like MNIST.</li>
+<li><a href="https://docs.rs/candle-examples/">candle-examples</a>. Examples of Candle in Use.</li>
+<li><a href="https://docs.rs/candle-onnx/">candle-onnx</a>. Loading and using ONNX models.</li>
+<li><a href="https://docs.rs/candle-pyo3/">candle-pyo3</a>. Access to Candle from Python.</li>
+<li><a href="https://docs.rs/candle-transformers/">candle-transformers</a>. Candle implementation of many published transformer models.</li>
+</ul>
+</div></details><h2 id="reexports" class="section-header">Re-exports<a href="#reexports" class="anchor">§</a></h2><dl class="item-table reexports"><dt id="reexport.prelu"><code>pub use activation::<a class="fn" href="activation/fn.prelu.html" title="fn candle_nn::activation::prelu">prelu</a>;</code></dt><dt id="reexport.Activation"><code>pub use activation::<a class="enum" href="activation/enum.Activation.html" title="enum candle_nn::activation::Activation">Activation</a>;</code></dt><dt id="reexport.PReLU"><code>pub use activation::<a class="struct" href="activation/struct.PReLU.html" title="struct candle_nn::activation::PReLU">PReLU</a>;</code></dt><dt id="reexport.batch_norm"><code>pub use batch_norm::<a class="fn" href="batch_norm/fn.batch_norm.html" title="fn candle_nn::batch_norm::batch_norm">batch_norm</a>;</code></dt><dt id="reexport.BatchNorm"><code>pub use batch_norm::<a class="struct" href="batch_norm/struct.BatchNorm.html" title="struct candle_nn::batch_norm::BatchNorm">BatchNorm</a>;</code></dt><dt id="reexport.BatchNormConfig"><code>pub use batch_norm::<a class="struct" href="batch_norm/struct.BatchNormConfig.html" title="struct candle_nn::batch_norm::BatchNormConfig">BatchNormConfig</a>;</code></dt><dt id="reexport.conv1d"><code>pub use conv::<a class="fn" href="conv/fn.conv1d.html" title="fn candle_nn::conv::conv1d">conv1d</a>;</code></dt><dt id="reexport.conv1d_no_bias"><code>pub use conv::<a class="fn" href="conv/fn.conv1d_no_bias.html" title="fn candle_nn::conv::conv1d_no_bias">conv1d_no_bias</a>;</code></dt><dt id="reexport.conv2d"><code>pub use conv::<a class="fn" href="conv/fn.conv2d.html" title="fn candle_nn::conv::conv2d">conv2d</a>;</code></dt><dt id="reexport.conv2d_no_bias"><code>pub use conv::<a class="fn" href="conv/fn.conv2d_no_bias.html" title="fn candle_nn::conv::conv2d_no_bias">conv2d_no_bias</a>;</code></dt><dt id="reexport.conv_transpose1d"><code>pub use conv::<a class="fn" href="conv/fn.conv_transpose1d.html" title="fn candle_nn::conv::conv_transpose1d">conv_transpose1d</a>;</code></dt><dt id="reexport.conv_transpose1d_no_bias"><code>pub use conv::<a class="fn" href="conv/fn.conv_transpose1d_no_bias.html" title="fn candle_nn::conv::conv_transpose1d_no_bias">conv_transpose1d_no_bias</a>;</code></dt><dt id="reexport.conv_transpose2d"><code>pub use conv::<a class="fn" href="conv/fn.conv_transpose2d.html" title="fn candle_nn::conv::conv_transpose2d">conv_transpose2d</a>;</code></dt><dt id="reexport.conv_transpose2d_no_bias"><code>pub use conv::<a class="fn" href="conv/fn.conv_transpose2d_no_bias.html" title="fn candle_nn::conv::conv_transpose2d_no_bias">conv_transpose2d_no_bias</a>;</code></dt><dt id="reexport.Conv1d"><code>pub use conv::<a class="struct" href="conv/struct.Conv1d.html" title="struct candle_nn::conv::Conv1d">Conv1d</a>;</code></dt><dt id="reexport.Conv1dConfig"><code>pub use conv::<a class="struct" href="conv/struct.Conv1dConfig.html" title="struct candle_nn::conv::Conv1dConfig">Conv1dConfig</a>;</code></dt><dt id="reexport.Conv2d"><code>pub use conv::<a class="struct" href="conv/struct.Conv2d.html" title="struct candle_nn::conv::Conv2d">Conv2d</a>;</code></dt><dt id="reexport.Conv2dConfig"><code>pub use conv::<a class="struct" href="conv/struct.Conv2dConfig.html" title="struct candle_nn::conv::Conv2dConfig">Conv2dConfig</a>;</code></dt><dt id="reexport.ConvTranspose1d"><code>pub use conv::<a class="struct" href="conv/struct.ConvTranspose1d.html" title="struct candle_nn::conv::ConvTranspose1d">ConvTranspose1d</a>;</code></dt><dt id="reexport.ConvTranspose1dConfig"><code>pub use conv::<a class="struct" href="conv/struct.ConvTranspose1dConfig.html" title="struct candle_nn::conv::ConvTranspose1dConfig">ConvTranspose1dConfig</a>;</code></dt><dt id="reexport.ConvTranspose2d"><code>pub use conv::<a class="struct" href="conv/struct.ConvTranspose2d.html" title="struct candle_nn::conv::ConvTranspose2d">ConvTranspose2d</a>;</code></dt><dt id="reexport.ConvTranspose2dConfig"><code>pub use conv::<a class="struct" href="conv/struct.ConvTranspose2dConfig.html" title="struct candle_nn::conv::ConvTranspose2dConfig">ConvTranspose2dConfig</a>;</code></dt><dt id="reexport.embedding"><code>pub use embedding::<a class="fn" href="embedding/fn.embedding.html" title="fn candle_nn::embedding::embedding">embedding</a>;</code></dt><dt id="reexport.Embedding"><code>pub use embedding::<a class="struct" href="embedding/struct.Embedding.html" title="struct candle_nn::embedding::Embedding">Embedding</a>;</code></dt><dt id="reexport.func"><code>pub use func::<a class="fn" href="func/fn.func.html" title="fn candle_nn::func::func">func</a>;</code></dt><dt id="reexport.func_t"><code>pub use func::<a class="fn" href="func/fn.func_t.html" title="fn candle_nn::func::func_t">func_t</a>;</code></dt><dt id="reexport.Func"><code>pub use func::<a class="struct" href="func/struct.Func.html" title="struct candle_nn::func::Func">Func</a>;</code></dt><dt id="reexport.FuncT"><code>pub use func::<a class="struct" href="func/struct.FuncT.html" title="struct candle_nn::func::FuncT">FuncT</a>;</code></dt><dt id="reexport.group_norm"><code>pub use group_norm::<a class="fn" href="group_norm/fn.group_norm.html" title="fn candle_nn::group_norm::group_norm">group_norm</a>;</code></dt><dt id="reexport.GroupNorm"><code>pub use group_norm::<a class="struct" href="group_norm/struct.GroupNorm.html" title="struct candle_nn::group_norm::GroupNorm">GroupNorm</a>;</code></dt><dt id="reexport.Init"><code>pub use init::<a class="enum" href="init/enum.Init.html" title="enum candle_nn::init::Init">Init</a>;</code></dt><dt id="reexport.layer_norm"><code>pub use layer_norm::<a class="fn" href="layer_norm/fn.layer_norm.html" title="fn candle_nn::layer_norm::layer_norm">layer_norm</a>;</code></dt><dt id="reexport.layer_norm_no_bias"><code>pub use layer_norm::<a class="fn" href="layer_norm/fn.layer_norm_no_bias.html" title="fn candle_nn::layer_norm::layer_norm_no_bias">layer_norm_no_bias</a>;</code></dt><dt id="reexport.rms_norm"><code>pub use layer_norm::<a class="fn" href="layer_norm/fn.rms_norm.html" title="fn candle_nn::layer_norm::rms_norm">rms_norm</a>;</code></dt><dt id="reexport.LayerNorm"><code>pub use layer_norm::<a class="struct" href="layer_norm/struct.LayerNorm.html" title="struct candle_nn::layer_norm::LayerNorm">LayerNorm</a>;</code></dt><dt id="reexport.LayerNormConfig"><code>pub use layer_norm::<a class="struct" href="layer_norm/struct.LayerNormConfig.html" title="struct candle_nn::layer_norm::LayerNormConfig">LayerNormConfig</a>;</code></dt><dt id="reexport.RmsNorm"><code>pub use layer_norm::<a class="struct" href="layer_norm/struct.RmsNorm.html" title="struct candle_nn::layer_norm::RmsNorm">RmsNorm</a>;</code></dt><dt id="reexport.linear"><code>pub use linear::<a class="fn" href="linear/fn.linear.html" title="fn candle_nn::linear::linear">linear</a>;</code></dt><dt id="reexport.linear_b"><code>pub use linear::<a class="fn" href="linear/fn.linear_b.html" title="fn candle_nn::linear::linear_b">linear_b</a>;</code></dt><dt id="reexport.linear_no_bias"><code>pub use linear::<a class="fn" href="linear/fn.linear_no_bias.html" title="fn candle_nn::linear::linear_no_bias">linear_no_bias</a>;</code></dt><dt id="reexport.Linear"><code>pub use linear::<a class="struct" href="linear/struct.Linear.html" title="struct candle_nn::linear::Linear">Linear</a>;</code></dt><dt id="reexport.Dropout"><code>pub use ops::<a class="struct" href="ops/struct.Dropout.html" title="struct candle_nn::ops::Dropout">Dropout</a>;</code></dt><dt id="reexport.AdamW"><code>pub use optim::<a class="struct" href="optim/struct.AdamW.html" title="struct candle_nn::optim::AdamW">AdamW</a>;</code></dt><dt id="reexport.Optimizer"><code>pub use optim::<a class="trait" href="optim/trait.Optimizer.html" title="trait candle_nn::optim::Optimizer">Optimizer</a>;</code></dt><dt id="reexport.ParamsAdamW"><code>pub use optim::<a class="struct" href="optim/struct.ParamsAdamW.html" title="struct candle_nn::optim::ParamsAdamW">ParamsAdamW</a>;</code></dt><dt id="reexport.SGD"><code>pub use optim::<a class="struct" href="optim/struct.SGD.html" title="struct candle_nn::optim::SGD">SGD</a>;</code></dt><dt id="reexport.gru"><code>pub use rnn::<a class="fn" href="rnn/fn.gru.html" title="fn candle_nn::rnn::gru">gru</a>;</code></dt><dt id="reexport.lstm"><code>pub use rnn::<a class="fn" href="rnn/fn.lstm.html" title="fn candle_nn::rnn::lstm">lstm</a>;</code></dt><dt id="reexport.GRUConfig"><code>pub use rnn::<a class="struct" href="rnn/struct.GRUConfig.html" title="struct candle_nn::rnn::GRUConfig">GRUConfig</a>;</code></dt><dt id="reexport.LSTMConfig"><code>pub use rnn::<a class="struct" href="rnn/struct.LSTMConfig.html" title="struct candle_nn::rnn::LSTMConfig">LSTMConfig</a>;</code></dt><dt id="reexport.GRU"><code>pub use rnn::<a class="struct" href="rnn/struct.GRU.html" title="struct candle_nn::rnn::GRU">GRU</a>;</code></dt><dt id="reexport.LSTM"><code>pub use rnn::<a class="struct" href="rnn/struct.LSTM.html" title="struct candle_nn::rnn::LSTM">LSTM</a>;</code></dt><dt id="reexport.RNN"><code>pub use rnn::<a class="trait" href="rnn/trait.RNN.html" title="trait candle_nn::rnn::RNN">RNN</a>;</code></dt><dt id="reexport.seq"><code>pub use sequential::<a class="fn" href="sequential/fn.seq.html" title="fn candle_nn::sequential::seq">seq</a>;</code></dt><dt id="reexport.Sequential"><code>pub use sequential::<a class="struct" href="sequential/struct.Sequential.html" title="struct candle_nn::sequential::Sequential">Sequential</a>;</code></dt><dt id="reexport.VarBuilder"><code>pub use var_builder::<a class="type" href="var_builder/type.VarBuilder.html" title="type candle_nn::var_builder::VarBuilder">VarBuilder</a>;</code></dt><dt id="reexport.VarMap"><code>pub use var_map::<a class="struct" href="var_map/struct.VarMap.html" title="struct candle_nn::var_map::VarMap">VarMap</a>;</code></dt></dl><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="activation/index.html" title="mod candle_nn::activation">activation</a></dt><dd>Activation Functions</dd><dt><a class="mod" href="attention/index.html" title="mod candle_nn::attention">attention</a></dt><dt><a class="mod" href="batch_norm/index.html" title="mod candle_nn::batch_norm">batch_<wbr>norm</a></dt><dd>Batch Normalization.</dd><dt><a class="mod" href="conv/index.html" title="mod candle_nn::conv">conv</a></dt><dd>Convolution Layers.</dd><dt><a class="mod" href="cpu_flash_attention/index.html" title="mod candle_nn::cpu_flash_attention">cpu_<wbr>flash_<wbr>attention</a></dt><dd>Backward compatibility shim for CPU flash attention.</dd><dt><a class="mod" href="embedding/index.html" title="mod candle_nn::embedding">embedding</a></dt><dd>Embedding Layer.</dd><dt><a class="mod" href="encoding/index.html" title="mod candle_nn::encoding">encoding</a></dt><dd>Encoding Utilities. (e.g., one-hot/cold encoding)</dd><dt><a class="mod" href="func/index.html" title="mod candle_nn::func">func</a></dt><dd>Layers defined by closures.</dd><dt><a class="mod" href="group_norm/index.html" title="mod candle_nn::group_norm">group_<wbr>norm</a></dt><dd>Group Normalization.</dd><dt><a class="mod" href="init/index.html" title="mod candle_nn::init">init</a></dt><dd>Variable initialization.</dd><dt><a class="mod" href="kv_cache/index.html" title="mod candle_nn::kv_cache">kv_<wbr>cache</a></dt><dd>Cache Implementations</dd><dt><a class="mod" href="layer_norm/index.html" title="mod candle_nn::layer_norm">layer_<wbr>norm</a></dt><dd>Layer Normalization.</dd><dt><a class="mod" href="linear/index.html" title="mod candle_nn::linear">linear</a></dt><dd>Linear layer</dd><dt><a class="mod" href="loss/index.html" title="mod candle_nn::loss">loss</a></dt><dd>Loss Calculations</dd><dt><a class="mod" href="moe/index.html" title="mod candle_nn::moe">moe</a></dt><dt><a class="mod" href="ops/index.html" title="mod candle_nn::ops">ops</a></dt><dd>Tensor ops.</dd><dt><a class="mod" href="optim/index.html" title="mod candle_nn::optim">optim</a></dt><dd>Various optimization algorithms.</dd><dt><a class="mod" href="rnn/index.html" title="mod candle_nn::rnn">rnn</a></dt><dd>Recurrent Neural Networks</dd><dt><a class="mod" href="rotary_emb/index.html" title="mod candle_nn::rotary_emb">rotary_<wbr>emb</a></dt><dd>Rotary Embeddings</dd><dt><a class="mod" href="sampling/index.html" title="mod candle_nn::sampling">sampling</a></dt><dt><a class="mod" href="sequential/index.html" title="mod candle_nn::sequential">sequential</a></dt><dd>Sequential Layer</dd><dt><a class="mod" href="var_builder/index.html" title="mod candle_nn::var_builder">var_<wbr>builder</a></dt><dd>A <code>VarBuilder</code> for variable retrieval from models</dd><dt><a class="mod" href="var_map/index.html" title="mod candle_nn::var_map">var_map</a></dt><dd>A <code>VarMap</code> is a store that holds named variables.</dd><dt><a class="mod" href="varlen_attention/index.html" title="mod candle_nn::varlen_attention">varlen_<wbr>attention</a></dt><dd>Re-export of <a href="attention/varlen/index.html" title="mod candle_nn::attention::varlen"><code>attention::varlen</code></a> for backward compatibility.</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.Module.html" title="trait candle_nn::Module">Module</a></dt><dd>Defining a module with forward method using a single argument.</dd><dt><a class="trait" href="trait.ModuleT.html" title="trait candle_nn::ModuleT">ModuleT</a></dt><dd>A single forward method using a single tensor argument and a flag to
+separate the training and evaluation behaviors.</dd></dl></section></div></main></div></body></html>

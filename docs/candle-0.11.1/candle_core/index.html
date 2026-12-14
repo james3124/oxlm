@@ -1,0 +1,162 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="ML framework for Rust"><title>candle_core - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="/-/rustdoc.static/${f}">`).join(""))</script><link rel="stylesheet" href="/-/rustdoc.static/normalize-9960930a.css"><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/vendored.css" media="all" /><link rel="stylesheet" href="/-/rustdoc.static/rustdoc-009149e2.css"><meta name="rustdoc-vars" data-root-path="../" data-static-root-path="/-/rustdoc.static/" data-current-crate="candle_core" data-themes="" data-resource-suffix="-20261029-1.101.0-nightly-92b5b8c87" data-rustdoc-version="1.101.0-nightly (92b5b8c87 2026-10-29)" data-channel="nightly" data-search-js="search-835b9732.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="/-/rustdoc.static/storage-41dd4d93.js"></script><script defer src="../crates-20261029-1.101.0-nightly-92b5b8c87.js"></script><script defer src="/-/rustdoc.static/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="/-/rustdoc.static/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="/-/rustdoc.static/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="/-/rustdoc.static/favicon-044be391.svg"><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/rustdoc-2025-08-20.css" media="all" /><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/font-awesome.css" media="all" />
+
+<link rel="search" href="/-/static/v/27622cec67cb6aab/opensearch.xml" type="application/opensearchdescription+xml" title="Docs.rs" />
+
+<script type="text/javascript">(function() {
+    function applyTheme(theme) {
+        if (theme) {
+            document.documentElement.dataset.docsRsTheme = theme;
+        }
+    }
+
+    window.addEventListener("storage", ev => {
+        if (ev.key === "rustdoc-theme") {
+            applyTheme(ev.newValue);
+        }
+    });
+
+    // see ./storage-change-detection.html for details
+    window.addEventListener("message", ev => {
+        if (ev.data && ev.data.storage && ev.data.storage.key === "rustdoc-theme") {
+            applyTheme(ev.data.storage.value);
+        }
+    });
+
+    applyTheme(window.localStorage.getItem("rustdoc-theme"));
+})();</script></head><body class="rustdoc-page">
+<div class="nav-container">
+    <div class="container">
+        <div class="pure-menu pure-menu-horizontal" role="navigation" aria-label="Main navigation">
+            <form action="/releases/search"
+                  method="GET"
+                  id="nav-search-form"
+                  class="landing-search-form-nav  ">
+
+                
+                <a href="/" class="pure-menu-heading pure-menu-link docsrs-logo" aria-label="Docs.rs">
+                    <span title="Docs.rs"><span class="fa fa-solid fa-cubes " aria-hidden="true"></span></span>
+                    <span class="title">Docs.rs</span>
+                </a><ul class="pure-menu-list shrinkable">
+    <script id="crate-metadata" type="application/json">
+        
+        {
+            "name": "candle-core",
+            "version": "0.11.1",
+            "permalink": "/candle-core/0.11.1/candle_core/"
+        }
+    </script><li class="pure-menu-item pure-menu-has-children crate-dropdown"><a href="/crate/candle-core/0.11.1" class="pure-menu-link crate-name" title="Minimalist ML framework.">
+                <span class="fa fa-solid fa-cube " aria-hidden="true"></span>
+                <span class="title">candle-core-0.11.1</span>
+            </a><div class="pure-menu-children package-details-menu" id="crate-details-menu" data-url="/crate/candle-core/0.11.1/menus/details/candle_core/">
+                <span class="rotate"><span class="fa fa-solid fa-spinner " aria-hidden="true"></span></span>
+            </div>
+        </li><li class="pure-menu-item pure-menu-has-children">
+                <a href="#" class="pure-menu-link" aria-label="Platform">
+                    <span class="fa fa-solid fa-gears " aria-hidden="true"></span>
+                    <span class="title">Platform</span>
+                </a>
+
+                
+                <ul class="pure-menu-children" id="platforms" data-url="/crate/candle-core/0.11.1/menus/platforms/candle_core/"><li class="pure-menu-item">
+            <a href="/crate/candle-core/0.11.1/target-redirect/candle_core/" class="pure-menu-link" data-fragment="retain" rel="nofollow">x86_64-unknown-linux-gnu</a>
+        </li></ul>
+            </li><li class="pure-menu-item">
+                <a href="/crate/candle-core/0.11.1/features" title="Browse available feature flags of candle-core-0.11.1" class="pure-menu-link">
+                    <span class="fa fa-solid fa-flag " aria-hidden="true"></span>
+                    <span class="title">Feature flags</span>
+                </a>
+            </li>
+        
+    
+    <li id="crate-warnings" class="pure-menu-item hidden" data-url="/-/partial/crate-warnings/candle-core/0.11.1/"></li>
+</ul><div class="spacer"></div>
+                
+                <div id="abnormalities" class="hidden"></div>
+
+                <ul class="pure-menu-list">
+                    <li class="pure-menu-item pure-menu-has-children">
+                        <a href="#" class="pure-menu-link" aria-label="docs.rs">docs.rs</a>
+                        <ul class="pure-menu-children aligned-icons"><li class="pure-menu-item"><a class="pure-menu-link" href="/about"><span class="fa fa-solid fa-circle-info " aria-hidden="true"></span> About docs.rs</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/badges"><span class="fa fa-brands fa-fonticons " aria-hidden="true"></span> Badges</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/builds"><span class="fa fa-solid fa-gears " aria-hidden="true"></span> Builds</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/metadata"><span class="fa fa-solid fa-table " aria-hidden="true"></span> Metadata</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/redirections"><span class="fa fa-solid fa-road " aria-hidden="true"></span> Shorthand URLs</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/download"><span class="fa fa-solid fa-download " aria-hidden="true"></span> Download</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/rustdoc-json"><span class="fa fa-solid fa-file-code " aria-hidden="true"></span> Rustdoc JSON</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/releases/queue"><span class="fa fa-solid fa-gears " aria-hidden="true"></span> Build queue</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="https://foundation.rust-lang.org/policies/privacy-policy/#docs.rs" target="_blank"><span class="fa fa-solid fa-shield-halved " aria-hidden="true"></span> Privacy policy</a></li>
+                        </ul>
+                    </li>
+                </ul>
+                <ul class="pure-menu-list"><li class="pure-menu-item pure-menu-has-children">
+                        <a href="#" class="pure-menu-link" aria-label="Rust">Rust</a>
+                        <ul class="pure-menu-children">
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://www.rust-lang.org/" target="_blank">Rust website</a></li>
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/book/" target="_blank">The Book</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/std/" target="_blank">Standard Library API Reference</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/rust-by-example/" target="_blank">Rust by Example</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/cargo/guide/" target="_blank">The Cargo Guide</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/nightly/clippy" target="_blank">Clippy Documentation</a></li>
+                        </ul>
+                    </li>
+                </ul>
+                
+                <div id="search-input-nav">
+                    <label for="nav-search">
+                        <span class="fa fa-solid fa-magnifying-glass " aria-hidden="true"></span>
+                    </label>
+
+                    
+                    
+                    <input id="nav-search" name="query" type="text" aria-label="Find crate by search query" tabindex="-1"
+                        placeholder="Find crate"
+                        >
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<div id="alerts" class="hidden"></div><div class="rustdoc mod crate container-rustdoc" id="rustdoc_body_wrapper" tabindex="-1"><script async src="/-/static/v/27622cec67cb6aab/menu.js"></script>
+
+<iframe src="/-/storage-change-detection.html" width="0" height="0" style="display: none"></iframe><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate candle_core</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../candle_core/index.html">candle_<wbr>core</a><span class="version">0.11.1</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#features" title="Features">Features</a></li><li><a href="#faq" title="FAQ">FAQ</a></li><li><a href="#other-crates" title="Other Crates">Other Crates</a></li></ul><h3><a href="#reexports">Crate Items</a></h3><ul class="block"><li><a href="#reexports" title="Re-exports">Re-exports</a></li><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#macros" title="Macros">Macros</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#traits" title="Traits">Traits</a></li><li><a href="#types" title="Type Aliases">Type Aliases</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>candle_<wbr>core</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/candle_core/lib.rs.html#1-179">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>ML framework for Rust</p>
+
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>candle_core::{Tensor, DType, Device};
+
+<span class="kw">let </span>a = Tensor::arange(<span class="number">0f32</span>, <span class="number">6f32</span>, <span class="kw-2">&amp;</span>Device::Cpu)<span class="question-mark">?</span>.reshape((<span class="number">2</span>, <span class="number">3</span>))<span class="question-mark">?</span>;
+<span class="kw">let </span>b = Tensor::arange(<span class="number">0f32</span>, <span class="number">12f32</span>, <span class="kw-2">&amp;</span>Device::Cpu)<span class="question-mark">?</span>.reshape((<span class="number">3</span>, <span class="number">4</span>))<span class="question-mark">?</span>;
+<span class="kw">let </span>c = a.matmul(<span class="kw-2">&amp;</span>b)<span class="question-mark">?</span>;
+</code></pre></div><h3 id="features"><a class="doc-anchor" href="#features">§</a>Features</h3>
+<ul>
+<li>Simple syntax (looks and feels like PyTorch)</li>
+<li>CPU and Cuda backends (and M1 support)</li>
+<li>Enable serverless (CPU) small and fast deployments</li>
+<li>Model training</li>
+<li>Distributed computing (NCCL).</li>
+<li>Models out of the box (Llama, Whisper, Falcon, …)</li>
+</ul>
+<h3 id="faq"><a class="doc-anchor" href="#faq">§</a>FAQ</h3>
+<ul>
+<li>Why Candle?</li>
+</ul>
+<p>Candle stems from the need to reduce binary size in order to <em>enable serverless</em>
+possible by making the whole engine smaller than PyTorch very large library volume</p>
+<p>And simply <em>removing Python</em> from production workloads.
+Python can really add overhead in more complex workflows and the <a href="https://www.backblaze.com/blog/the-python-gil-past-present-and-future/">GIL</a> is a notorious source of headaches.</p>
+<p>Rust is cool, and a lot of the HF ecosystem already has Rust crates <a href="https://github.com/huggingface/safetensors">safetensors</a> and <a href="https://github.com/huggingface/tokenizers">tokenizers</a></p>
+<h3 id="other-crates"><a class="doc-anchor" href="#other-crates">§</a>Other Crates</h3>
+<p>Candle consists of a number of crates. This crate holds core the common data structures but you may wish
+to look at the docs for the other crates which can be found here:</p>
+<ul>
+<li><a href="https://docs.rs/candle-core/">candle-core</a>. Core Datastructures and DataTypes.</li>
+<li><a href="https://docs.rs/candle-nn/">candle-nn</a>. Building blocks for Neural Nets.</li>
+<li><a href="https://docs.rs/candle-datasets/">candle-datasets</a>. Rust access to commonly used Datasets like MNIST.</li>
+<li><a href="https://docs.rs/candle-examples/">candle-examples</a>. Examples of Candle in Use.</li>
+<li><a href="https://docs.rs/candle-onnx/">candle-onnx</a>. Loading and using ONNX models.</li>
+<li><a href="https://docs.rs/candle-pyo3/">candle-pyo3</a>. Access to Candle from Python.</li>
+<li><a href="https://docs.rs/candle-transformers/">candle-transformers</a>. Candle implementation of many published transformer models.</li>
+</ul>
+</div></details><h2 id="reexports" class="section-header">Re-exports<a href="#reexports" class="anchor">§</a></h2><dl class="item-table reexports"><dt id="reexport.CpuStorage"><code>pub use cpu_backend::<a class="enum" href="cpu_backend/enum.CpuStorage.html" title="enum candle_core::cpu_backend::CpuStorage">CpuStorage</a>;</code></dt><dt id="reexport.CpuStorageRef"><code>pub use cpu_backend::<a class="enum" href="cpu_backend/enum.CpuStorageRef.html" title="enum candle_core::cpu_backend::CpuStorageRef">CpuStorageRef</a>;</code></dt><dt id="reexport.F4"><code>pub use dummy_dtype::<a class="struct" href="dummy_dtype/struct.F4.html" title="struct candle_core::dummy_dtype::F4">F4</a>;</code></dt><dt id="reexport.F6E2M3"><code>pub use dummy_dtype::<a class="struct" href="dummy_dtype/struct.F6E2M3.html" title="struct candle_core::dummy_dtype::F6E2M3">F6E2M3</a>;</code></dt><dt id="reexport.F6E3M2"><code>pub use dummy_dtype::<a class="struct" href="dummy_dtype/struct.F6E3M2.html" title="struct candle_core::dummy_dtype::F6E3M2">F6E3M2</a>;</code></dt><dt id="reexport.F8E8M0"><code>pub use dummy_dtype::<a class="struct" href="dummy_dtype/struct.F8E8M0.html" title="struct candle_core::dummy_dtype::F8E8M0">F8E8M0</a>;</code></dt><dt id="reexport.Context"><code>pub use error::<a class="trait" href="error/trait.Context.html" title="trait candle_core::error::Context">Context</a>;</code></dt><dt id="reexport.Error"><code>pub use error::<a class="enum" href="error/enum.Error.html" title="enum candle_core::error::Error">Error</a>;</code></dt><dt id="reexport.Result"><code>pub use error::<a class="type" href="error/type.Result.html" title="type candle_core::error::Result">Result</a>;</code></dt><dt id="reexport.Layout"><code>pub use layout::<a class="struct" href="layout/struct.Layout.html" title="struct candle_core::layout::Layout">Layout</a>;</code></dt><dt id="reexport.NdIter"><code>pub use nditer::<a class="struct" href="nditer/struct.NdIter.html" title="struct candle_core::nditer::NdIter">NdIter</a>;</code></dt><dt id="reexport.Shape"><code>pub use shape::<a class="struct" href="shape/struct.Shape.html" title="struct candle_core::shape::Shape">Shape</a>;</code></dt><dt id="reexport.D"><code>pub use shape::<a class="enum" href="shape/enum.D.html" title="enum candle_core::shape::D">D</a>;</code></dt><dt id="reexport.StreamTensor"><code>pub use streaming::<a class="struct" href="streaming/struct.StreamTensor.html" title="struct candle_core::streaming::StreamTensor">StreamTensor</a>;</code></dt><dt id="reexport.StreamingBinOp"><code>pub use streaming::<a class="struct" href="streaming/struct.StreamingBinOp.html" title="struct candle_core::streaming::StreamingBinOp">StreamingBinOp</a>;</code></dt><dt id="reexport.StreamingModule"><code>pub use streaming::<a class="trait" href="streaming/trait.StreamingModule.html" title="trait candle_core::streaming::StreamingModule">StreamingModule</a>;</code></dt><dt id="reexport.cuda"><code>pub use <a class="mod" href="dummy_cuda_backend/index.html" title="mod candle_core::dummy_cuda_backend">dummy_cuda_backend</a> as cuda;</code></dt><dt id="reexport.CudaDevice"><code>pub use cuda::<a class="struct" href="dummy_cuda_backend/struct.CudaDevice.html" title="struct candle_core::dummy_cuda_backend::CudaDevice">CudaDevice</a>;</code></dt><dt id="reexport.CudaStorage"><code>pub use cuda::<a class="struct" href="dummy_cuda_backend/struct.CudaStorage.html" title="struct candle_core::dummy_cuda_backend::CudaStorage">CudaStorage</a>;</code></dt></dl><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="backend/index.html" title="mod candle_core::backend">backend</a></dt><dd>Traits to Define Backend Behavior</dd><dt><a class="mod" href="backprop/index.html" title="mod candle_core::backprop">backprop</a></dt><dd>Methods for backpropagation of gradients.</dd><dt><a class="mod" href="conv/index.html" title="mod candle_core::conv">conv</a></dt><dd>1D and 2D Convolutions</dd><dt><a class="mod" href="cpu/index.html" title="mod candle_core::cpu">cpu</a></dt><dd>Traits and methods for CPU-backed Tensors</dd><dt><a class="mod" href="cpu_backend/index.html" title="mod candle_core::cpu_backend">cpu_<wbr>backend</a></dt><dd>Implementation of Backend Fns for CPU</dd><dt><a class="mod" href="display/index.html" title="mod candle_core::display">display</a></dt><dd>Pretty printing of tensors</dd><dt><a class="mod" href="dummy_cuda_backend/index.html" title="mod candle_core::dummy_cuda_backend">dummy_<wbr>cuda_<wbr>backend</a></dt><dd>Implementation of the Cuda backend when Cuda support has not been compiled in.</dd><dt><a class="mod" href="dummy_dtype/index.html" title="mod candle_core::dummy_dtype">dummy_<wbr>dtype</a></dt><dd>Dummy data types for experimental/future float formats</dd><dt><a class="mod" href="error/index.html" title="mod candle_core::error">error</a></dt><dd>Candle-specific Error and Result</dd><dt><a class="mod" href="layout/index.html" title="mod candle_core::layout">layout</a></dt><dd>Tensor Layouts including contiguous or sparse strides</dd><dt><a class="mod" href="nditer/index.html" title="mod candle_core::nditer">nditer</a></dt><dt><a class="mod" href="npy/index.html" title="mod candle_core::npy">npy</a></dt><dd>Numpy support for tensors.</dd><dt><a class="mod" href="op/index.html" title="mod candle_core::op">op</a></dt><dd>Tensor Operation Enums and Traits</dd><dt><a class="mod" href="pickle/index.html" title="mod candle_core::pickle">pickle</a></dt><dd>Just enough pickle support to be able to read PyTorch checkpoints.</dd><dt><a class="mod" href="quantized/index.html" title="mod candle_core::quantized">quantized</a></dt><dt><a class="mod" href="safetensors/index.html" title="mod candle_core::safetensors">safetensors</a></dt><dd>Module to load <code>safetensor</code> files into CPU/GPU memory.</dd><dt><a class="mod" href="scalar/index.html" title="mod candle_core::scalar">scalar</a></dt><dd>TensorScalar Enum and Trait</dd><dt><a class="mod" href="shape/index.html" title="mod candle_core::shape">shape</a></dt><dd>The shape of a tensor is a tuple with the size of each of its dimensions.</dd><dt><a class="mod" href="streaming/index.html" title="mod candle_core::streaming">streaming</a></dt><dd>StreamTensror useful for streaming ops.</dd><dt><a class="mod" href="test_utils/index.html" title="mod candle_core::test_utils">test_<wbr>utils</a></dt><dt><a class="mod" href="utils/index.html" title="mod candle_core::utils">utils</a></dt><dd>Useful functions for checking features.</dd></dl><h2 id="macros" class="section-header">Macros<a href="#macros" class="anchor">§</a></h2><dl class="item-table"><dt><a class="macro" href="macro.bail.html" title="macro candle_core::bail">bail</a></dt><dt><a class="macro" href="macro.map_dtype.html" title="macro candle_core::map_dtype">map_<wbr>dtype</a></dt><dt><a class="macro" href="macro.test_device.html" title="macro candle_core::test_device">test_<wbr>device</a></dt></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.DTypeParseError.html" title="struct candle_core::DTypeParseError">DType<wbr>Parse<wbr>Error</a></dt><dt><a class="struct" href="struct.MetalDevice.html" title="struct candle_core::MetalDevice">Metal<wbr>Device</a></dt><dt><a class="struct" href="struct.MetalStorage.html" title="struct candle_core::MetalStorage">Metal<wbr>Storage</a></dt><dt><a class="struct" href="struct.StridedIndex.html" title="struct candle_core::StridedIndex">Strided<wbr>Index</a></dt><dd>An iterator over offset position for items of an N-dimensional arrays stored in a
+flat buffer using some potential strides.</dd><dt><a class="struct" href="struct.Tensor.html" title="struct candle_core::Tensor">Tensor</a></dt><dd>The core struct for manipulating tensors.</dd><dt><a class="struct" href="struct.TensorId.html" title="struct candle_core::TensorId">Tensor<wbr>Id</a></dt><dd>Unique identifier for tensors.</dd><dt><a class="struct" href="struct.Var.html" title="struct candle_core::Var">Var</a></dt><dd>A variable is a wrapper around a tensor, however variables can have their content modified
+whereas tensors are immutable.</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.DType.html" title="enum candle_core::DType">DType</a></dt><dd>The different types of elements allowed in tensors.</dd><dt><a class="enum" href="enum.Device.html" title="enum candle_core::Device">Device</a></dt><dd>Cpu, Cuda, or Metal</dd><dt><a class="enum" href="enum.DeviceLocation.html" title="enum candle_core::DeviceLocation">Device<wbr>Location</a></dt><dd>A <code>DeviceLocation</code> represents a physical device whereas multiple <code>Device</code>
+can live on the same location (typically for cuda devices).</dd><dt><a class="enum" href="enum.MetalError.html" title="enum candle_core::MetalError">Metal<wbr>Error</a></dt><dt><a class="enum" href="enum.Storage.html" title="enum candle_core::Storage">Storage</a></dt><dt><a class="enum" href="enum.StridedBlocks.html" title="enum candle_core::StridedBlocks">Strided<wbr>Blocks</a></dt><dt><a class="enum" href="enum.TensorIndexer.html" title="enum candle_core::TensorIndexer">Tensor<wbr>Indexer</a></dt><dd>Generic structure used to index a slice of the tensor</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.CustomOp1.html" title="trait candle_core::CustomOp1">Custom<wbr>Op1</a></dt><dd>Unary ops that can be defined in user-land.</dd><dt><a class="trait" href="trait.CustomOp2.html" title="trait candle_core::CustomOp2">Custom<wbr>Op2</a></dt><dt><a class="trait" href="trait.CustomOp3.html" title="trait candle_core::CustomOp3">Custom<wbr>Op3</a></dt><dt><a class="trait" href="trait.FloatDType.html" title="trait candle_core::FloatDType">FloatD<wbr>Type</a></dt><dt><a class="trait" href="trait.IndexOp.html" title="trait candle_core::IndexOp">IndexOp</a></dt><dd>Trait used to implement multiple signatures for ease of use of the slicing
+of a tensor</dd><dt><a class="trait" href="trait.InplaceOp1.html" title="trait candle_core::InplaceOp1">Inplace<wbr>Op1</a></dt><dd>Unary ops that can be defined in user-land.
+These ops work in place and as such back-prop is unsupported.</dd><dt><a class="trait" href="trait.InplaceOp2.html" title="trait candle_core::InplaceOp2">Inplace<wbr>Op2</a></dt><dt><a class="trait" href="trait.InplaceOp3.html" title="trait candle_core::InplaceOp3">Inplace<wbr>Op3</a></dt><dt><a class="trait" href="trait.IntDType.html" title="trait candle_core::IntDType">IntD<wbr>Type</a></dt><dt><a class="trait" href="trait.Module.html" title="trait candle_core::Module">Module</a></dt><dd>Defining a module with forward method using a single argument.</dd><dt><a class="trait" href="trait.ModuleT.html" title="trait candle_core::ModuleT">ModuleT</a></dt><dd>A single forward method using a single tensor argument and a flag to
+separate the training and evaluation behaviors.</dd><dt><a class="trait" href="trait.NdArray.html" title="trait candle_core::NdArray">NdArray</a></dt><dt><a class="trait" href="trait.ToUsize2.html" title="trait candle_core::ToUsize2">ToUsize2</a></dt><dt><a class="trait" href="trait.WithDType.html" title="trait candle_core::WithDType">WithD<wbr>Type</a></dt></dl><h2 id="types" class="section-header">Type Aliases<a href="#types" class="anchor">§</a></h2><dl class="item-table"><dt><a class="type" href="type.StorageMutRef.html" title="type candle_core::StorageMutRef">Storage<wbr>MutRef</a></dt><dt><a class="type" href="type.StorageRef.html" title="type candle_core::StorageRef">Storage<wbr>Ref</a></dt></dl><script type="text/json" id="notable-traits-data">{"IntoIter<T>":"<h3>Notable traits for <code><a class=\"struct\" href=\"https://doc.rust-lang.org/nightly/core/result/struct.IntoIter.html\" title=\"struct core::result::IntoIter\">IntoIter</a>&lt;T&gt;</code></h3><pre><code><div class=\"where\">impl&lt;T&gt; <a class=\"trait\" href=\"https://doc.rust-lang.org/nightly/core/iter/traits/iterator/trait.Iterator.html\" title=\"trait core::iter::traits::iterator::Iterator\">Iterator</a> for <a class=\"struct\" href=\"https://doc.rust-lang.org/nightly/core/result/struct.IntoIter.html\" title=\"struct core::result::IntoIter\">IntoIter</a>&lt;T&gt;</div><div class=\"where\">    type <a href=\"https://doc.rust-lang.org/nightly/core/iter/traits/iterator/trait.Iterator.html#associatedtype.Item\" class=\"associatedtype\">Item</a> = T;</div>","Iter<'_, T>":"<h3>Notable traits for <code><a class=\"struct\" href=\"https://doc.rust-lang.org/nightly/core/result/struct.Iter.html\" title=\"struct core::result::Iter\">Iter</a>&lt;'a, T&gt;</code></h3><pre><code><div class=\"where\">impl&lt;'a, T&gt; <a class=\"trait\" href=\"https://doc.rust-lang.org/nightly/core/iter/traits/iterator/trait.Iterator.html\" title=\"trait core::iter::traits::iterator::Iterator\">Iterator</a> for <a class=\"struct\" href=\"https://doc.rust-lang.org/nightly/core/result/struct.Iter.html\" title=\"struct core::result::Iter\">Iter</a>&lt;'a, T&gt;</div><div class=\"where\">    type <a href=\"https://doc.rust-lang.org/nightly/core/iter/traits/iterator/trait.Iterator.html#associatedtype.Item\" class=\"associatedtype\">Item</a> = <a class=\"primitive\" href=\"https://doc.rust-lang.org/nightly/std/primitive.reference.html\">&amp;'a T</a>;</div>","IterMut<'_, T>":"<h3>Notable traits for <code><a class=\"struct\" href=\"https://doc.rust-lang.org/nightly/core/result/struct.IterMut.html\" title=\"struct core::result::IterMut\">IterMut</a>&lt;'a, T&gt;</code></h3><pre><code><div class=\"where\">impl&lt;'a, T&gt; <a class=\"trait\" href=\"https://doc.rust-lang.org/nightly/core/iter/traits/iterator/trait.Iterator.html\" title=\"trait core::iter::traits::iterator::Iterator\">Iterator</a> for <a class=\"struct\" href=\"https://doc.rust-lang.org/nightly/core/result/struct.IterMut.html\" title=\"struct core::result::IterMut\">IterMut</a>&lt;'a, T&gt;</div><div class=\"where\">    type <a href=\"https://doc.rust-lang.org/nightly/core/iter/traits/iterator/trait.Iterator.html#associatedtype.Item\" class=\"associatedtype\">Item</a> = <a class=\"primitive\" href=\"https://doc.rust-lang.org/nightly/std/primitive.reference.html\">&amp;'a mut T</a>;</div>"}</script></section></div></main></div></body></html>

@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="A simple `VarBuilder`, this is less generic than `VarBuilderArgs` but should cover most common use cases."><title>VarBuilder in candle_nn::var_builder - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="/-/rustdoc.static/${f}">`).join(""))</script><link rel="stylesheet" href="/-/rustdoc.static/normalize-9960930a.css"><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/vendored.css" media="all" /><link rel="stylesheet" href="/-/rustdoc.static/rustdoc-009149e2.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="/-/rustdoc.static/" data-current-crate="candle_nn" data-themes="" data-resource-suffix="-20261029-1.101.0-nightly-92b5b8c87" data-rustdoc-version="1.101.0-nightly (92b5b8c87 2026-10-29)" data-channel="nightly" data-search-js="search-835b9732.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="/-/rustdoc.static/storage-41dd4d93.js"></script><script defer src="sidebar-items-20261029-1.101.0-nightly-92b5b8c87.js"></script><script defer src="/-/rustdoc.static/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="/-/rustdoc.static/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="/-/rustdoc.static/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="/-/rustdoc.static/favicon-044be391.svg"><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/rustdoc-2025-08-20.css" media="all" /><link rel="stylesheet" href="/-/static/v/27622cec67cb6aab/font-awesome.css" media="all" />
+
+<link rel="search" href="/-/static/v/27622cec67cb6aab/opensearch.xml" type="application/opensearchdescription+xml" title="Docs.rs" />
+
+<script type="text/javascript">(function() {
+    function applyTheme(theme) {
+        if (theme) {
+            document.documentElement.dataset.docsRsTheme = theme;
+        }
+    }
+
+    window.addEventListener("storage", ev => {
+        if (ev.key === "rustdoc-theme") {
+            applyTheme(ev.newValue);
+        }
+    });
+
+    // see ./storage-change-detection.html for details
+    window.addEventListener("message", ev => {
+        if (ev.data && ev.data.storage && ev.data.storage.key === "rustdoc-theme") {
+            applyTheme(ev.data.storage.value);
+        }
+    });
+
+    applyTheme(window.localStorage.getItem("rustdoc-theme"));
+})();</script></head><body class="rustdoc-page">
+<div class="nav-container">
+    <div class="container">
+        <div class="pure-menu pure-menu-horizontal" role="navigation" aria-label="Main navigation">
+            <form action="/releases/search"
+                  method="GET"
+                  id="nav-search-form"
+                  class="landing-search-form-nav  ">
+
+                
+                <a href="/" class="pure-menu-heading pure-menu-link docsrs-logo" aria-label="Docs.rs">
+                    <span title="Docs.rs"><span class="fa fa-solid fa-cubes " aria-hidden="true"></span></span>
+                    <span class="title">Docs.rs</span>
+                </a><ul class="pure-menu-list shrinkable">
+    <script id="crate-metadata" type="application/json">
+        
+        {
+            "name": "candle-nn",
+            "version": "0.11.1",
+            "permalink": "/candle-nn/0.11.1/candle_nn/var_builder/type.VarBuilder.html"
+        }
+    </script><li class="pure-menu-item pure-menu-has-children crate-dropdown"><a href="/crate/candle-nn/0.11.1" class="pure-menu-link crate-name" title="Minimalist ML framework.">
+                <span class="fa fa-solid fa-cube " aria-hidden="true"></span>
+                <span class="title">candle-nn-0.11.1</span>
+            </a><div class="pure-menu-children package-details-menu" id="crate-details-menu" data-url="/crate/candle-nn/0.11.1/menus/details/candle_nn/var_builder/type.VarBuilder.html">
+                <span class="rotate"><span class="fa fa-solid fa-spinner " aria-hidden="true"></span></span>
+            </div>
+        </li><li class="pure-menu-item pure-menu-has-children">
+                <a href="#" class="pure-menu-link" aria-label="Platform">
+                    <span class="fa fa-solid fa-gears " aria-hidden="true"></span>
+                    <span class="title">Platform</span>
+                </a>
+
+                
+                <ul class="pure-menu-children" id="platforms" data-url="/crate/candle-nn/0.11.1/menus/platforms/candle_nn/var_builder/type.VarBuilder.html"><li class="pure-menu-item">
+            <a href="/crate/candle-nn/0.11.1/target-redirect/candle_nn/var_builder/type.VarBuilder.html" class="pure-menu-link" data-fragment="retain" rel="nofollow">x86_64-unknown-linux-gnu</a>
+        </li></ul>
+            </li><li class="pure-menu-item">
+                <a href="/crate/candle-nn/0.11.1/features" title="Browse available feature flags of candle-nn-0.11.1" class="pure-menu-link">
+                    <span class="fa fa-solid fa-flag " aria-hidden="true"></span>
+                    <span class="title">Feature flags</span>
+                </a>
+            </li>
+        
+    
+    <li id="crate-warnings" class="pure-menu-item hidden" data-url="/-/partial/crate-warnings/candle-nn/0.11.1/"></li>
+</ul><div class="spacer"></div>
+                
+                <div id="abnormalities" class="hidden"></div>
+
+                <ul class="pure-menu-list">
+                    <li class="pure-menu-item pure-menu-has-children">
+                        <a href="#" class="pure-menu-link" aria-label="docs.rs">docs.rs</a>
+                        <ul class="pure-menu-children aligned-icons"><li class="pure-menu-item"><a class="pure-menu-link" href="/about"><span class="fa fa-solid fa-circle-info " aria-hidden="true"></span> About docs.rs</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/badges"><span class="fa fa-brands fa-fonticons " aria-hidden="true"></span> Badges</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/builds"><span class="fa fa-solid fa-gears " aria-hidden="true"></span> Builds</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/metadata"><span class="fa fa-solid fa-table " aria-hidden="true"></span> Metadata</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/redirections"><span class="fa fa-solid fa-road " aria-hidden="true"></span> Shorthand URLs</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/download"><span class="fa fa-solid fa-download " aria-hidden="true"></span> Download</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/about/rustdoc-json"><span class="fa fa-solid fa-file-code " aria-hidden="true"></span> Rustdoc JSON</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="/releases/queue"><span class="fa fa-solid fa-gears " aria-hidden="true"></span> Build queue</a></li><li class="pure-menu-item"><a class="pure-menu-link" href="https://foundation.rust-lang.org/policies/privacy-policy/#docs.rs" target="_blank"><span class="fa fa-solid fa-shield-halved " aria-hidden="true"></span> Privacy policy</a></li>
+                        </ul>
+                    </li>
+                </ul>
+                <ul class="pure-menu-list"><li class="pure-menu-item pure-menu-has-children">
+                        <a href="#" class="pure-menu-link" aria-label="Rust">Rust</a>
+                        <ul class="pure-menu-children">
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://www.rust-lang.org/" target="_blank">Rust website</a></li>
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/book/" target="_blank">The Book</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/std/" target="_blank">Standard Library API Reference</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/rust-by-example/" target="_blank">Rust by Example</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/cargo/guide/" target="_blank">The Cargo Guide</a></li>
+
+                            <li class="pure-menu-item"><a class="pure-menu-link" href="https://doc.rust-lang.org/nightly/clippy" target="_blank">Clippy Documentation</a></li>
+                        </ul>
+                    </li>
+                </ul>
+                
+                <div id="search-input-nav">
+                    <label for="nav-search">
+                        <span class="fa fa-solid fa-magnifying-glass " aria-hidden="true"></span>
+                    </label>
+
+                    
+                    
+                    <input id="nav-search" name="query" type="text" aria-label="Find crate by search query" tabindex="-1"
+                        placeholder="Find crate"
+                        >
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<div id="alerts" class="hidden"></div><div class="rustdoc type container-rustdoc" id="rustdoc_body_wrapper" tabindex="-1"><script async src="/-/static/v/27622cec67cb6aab/menu.js"></script>
+
+<iframe src="/-/storage-change-detection.html" width="0" height="0" style="display: none"></iframe><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">VarBuilder</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../candle_nn/index.html">candle_<wbr>nn</a><span class="version">0.11.1</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">VarBuilder</a></h2><h3><a href="#aliased-type">Aliased Type</a></h3><h3><a href="#fields">Fields</a></h3><ul class="block field"><li><a href="#structfield.dtype" title="dtype">dtype</a></li></ul><h3><a href="#implementations">Associated Functions</a></h3><ul class="block method"><li><a href="#method.from_backend" title="from_backend">from_backend</a></li><li><a href="#method.from_buffered_safetensors" title="from_buffered_safetensors">from_buffered_safetensors</a></li><li><a href="#method.from_mmaped_safetensors" title="from_mmaped_safetensors">from_mmaped_safetensors</a></li><li><a href="#method.from_npz" title="from_npz">from_npz</a></li><li><a href="#method.from_pth" title="from_pth">from_pth</a></li><li><a href="#method.from_pth_with_state" title="from_pth_with_state">from_pth_with_state</a></li><li><a href="#method.from_slice_safetensors" title="from_slice_safetensors">from_slice_safetensors</a></li><li><a href="#method.from_tensors" title="from_tensors">from_tensors</a></li><li><a href="#method.from_varmap" title="from_varmap">from_varmap</a></li><li><a href="#method.zeros" title="zeros">zeros</a></li></ul><h3><a href="#implementations">Methods</a></h3><ul class="block method"><li><a href="#method.rename" title="rename">rename</a></li><li><a href="#method.rename_f" title="rename_f">rename_f</a></li></ul></section><div id="rustdoc-modnav"><h2><a href="index.html">In candle_<wbr>nn::<wbr>var_<wbr>builder</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">candle_nn</a>::<wbr><a href="index.html">var_builder</a></div><h1>Type Alias <span class="type">VarBuilder</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/candle_nn/var_builder.rs.html#36">Source</a> </span></div><pre class="rust item-decl"><code>pub type VarBuilder&lt;'a&gt; = <a class="struct" href="struct.VarBuilderArgs.html" title="struct candle_nn::var_builder::VarBuilderArgs">VarBuilderArgs</a>&lt;'a, <a class="struct" href="https://doc.rust-lang.org/nightly/alloc/boxed/struct.Box.html" title="struct alloc::boxed::Box">Box</a>&lt;dyn <a class="trait" href="trait.SimpleBackend.html" title="trait candle_nn::var_builder::SimpleBackend">SimpleBackend</a> + 'a&gt;&gt;;</code></pre><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>A simple <code>VarBuilder</code>, this is less generic than <code>VarBuilderArgs</code> but should cover most common
+use cases.</p>
+</div></details><h2 id="aliased-type" class="section-header">Aliased Type<a href="#aliased-type" class="anchor">§</a></h2><pre class="rust item-decl"><code>pub struct VarBuilder&lt;'a&gt; {
+    pub dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a>,
+    <span class="comment">/* private fields */</span>
+}</code></pre><h2 id="fields" class="fields section-header">Fields<a href="#fields" class="anchor">§</a></h2><span id="structfield.dtype" class="structfield section-header"><a href="#structfield.dtype" class="anchor field">§</a><code>dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a></code></span><h2 id="implementations" class="section-header">Implementations<a href="#implementations" class="anchor">§</a></h2><div id="implementations-list"><details class="toggle implementors-toggle" open><summary><section id="impl-VarBuilderArgs%3C'a,+Box%3Cdyn+SimpleBackend%3E%3E" class="impl"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#591-732">Source</a><a href="#impl-VarBuilderArgs%3C'a,+Box%3Cdyn+SimpleBackend%3E%3E" class="anchor">§</a><h3 class="code-header">impl&lt;'a&gt; <a class="type" href="type.VarBuilder.html" title="type candle_nn::var_builder::VarBuilder">VarBuilder</a>&lt;'a&gt;</h3></section></summary><div class="impl-items"><details class="toggle method-toggle" open><summary><section id="method.from_backend" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#597-613">Source</a><h4 class="code-header">pub fn <a href="#method.from_backend" class="fn">from_backend</a>(
+    backend: <a class="struct" href="https://doc.rust-lang.org/nightly/alloc/boxed/struct.Box.html" title="struct alloc::boxed::Box">Box</a>&lt;dyn <a class="trait" href="trait.SimpleBackend.html" title="trait candle_nn::var_builder::SimpleBackend">SimpleBackend</a> + 'a&gt;,
+    dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a>,
+    device: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/device/enum.Device.html" title="enum candle_core::device::Device">Device</a>,
+) -&gt; Self</h4></section></summary><div class="docblock"><p>Initializes a <code>VarBuilder</code> using a custom backend.</p>
+<p>It is preferred to use one of the more specific constructors. This
+constructor is provided to allow downstream users to define their own
+backends.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="method.zeros" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#616-618">Source</a><h4 class="code-header">pub fn <a href="#method.zeros" class="fn">zeros</a>(dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a>, dev: &amp;<a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/device/enum.Device.html" title="enum candle_core::device::Device">Device</a>) -&gt; Self</h4></section></summary><div class="docblock"><p>Initializes a <code>VarBuilder</code> that uses zeros for any tensor.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="method.from_tensors" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#622-624">Source</a><h4 class="code-header">pub fn <a href="#method.from_tensors" class="fn">from_tensors</a>(
+    ts: <a class="struct" href="https://doc.rust-lang.org/nightly/std/collections/hash/map/struct.HashMap.html" title="struct std::collections::hash::map::HashMap">HashMap</a>&lt;<a class="struct" href="https://doc.rust-lang.org/nightly/alloc/string/struct.String.html" title="struct alloc::string::String">String</a>, <a class="struct" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/tensor/struct.Tensor.html" title="struct candle_core::tensor::Tensor">Tensor</a>&gt;,
+    dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a>,
+    dev: &amp;<a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/device/enum.Device.html" title="enum candle_core::device::Device">Device</a>,
+) -&gt; Self</h4></section></summary><div class="docblock"><p>Initializes a <code>VarBuilder</code> that retrieves tensors stored in a hashtable. An error is
+returned if no tensor is available under the requested path or on shape mismatches.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="method.from_varmap" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#632-634">Source</a><h4 class="code-header">pub fn <a href="#method.from_varmap" class="fn">from_varmap</a>(varmap: &amp;<a class="struct" href="../var_map/struct.VarMap.html" title="struct candle_nn::var_map::VarMap">VarMap</a>, dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a>, dev: &amp;<a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/device/enum.Device.html" title="enum candle_core::device::Device">Device</a>) -&gt; Self</h4></section></summary><div class="docblock"><p>Initializes a <code>VarBuilder</code> using a <code>VarMap</code>. The requested tensors are created and
+initialized on new paths, the same tensor is used if the same path is requested multiple
+times. This is commonly used when initializing a model before training.</p>
+<p>Note that it is possible to load the tensor values after model creation using the <code>load</code>
+method on <code>varmap</code>, this can be used to start model training from an existing checkpoint.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="method.from_mmaped_safetensors" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#642-649">Source</a><h4 class="code-header">pub unsafe fn <a href="#method.from_mmaped_safetensors" class="fn">from_mmaped_safetensors</a>&lt;P: <a class="trait" href="https://doc.rust-lang.org/nightly/core/convert/trait.AsRef.html" title="trait core::convert::AsRef">AsRef</a>&lt;<a class="struct" href="https://doc.rust-lang.org/nightly/std/path/struct.Path.html" title="struct std::path::Path">Path</a>&gt;&gt;(
+    paths: &amp;<a class="primitive" href="https://doc.rust-lang.org/nightly/std/primitive.slice.html">[P]</a>,
+    dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a>,
+    dev: &amp;<a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/device/enum.Device.html" title="enum candle_core::device::Device">Device</a>,
+) -&gt; <a class="type" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/error/type.Result.html" title="type candle_core::error::Result">Result</a>&lt;Self&gt;</h4></section></summary><div class="docblock"><p>Initializes a <code>VarBuilder</code> that retrieves tensors stored in a collection of safetensors
+files.</p>
+<h5 id="safety"><a class="doc-anchor" href="#safety">§</a>Safety</h5>
+<p>The unsafe is inherited from [<code>memmap2::MmapOptions</code>].</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="method.from_buffered_safetensors" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#652-655">Source</a><h4 class="code-header">pub fn <a href="#method.from_buffered_safetensors" class="fn">from_buffered_safetensors</a>(
+    data: <a class="struct" href="https://doc.rust-lang.org/nightly/alloc/vec/struct.Vec.html" title="struct alloc::vec::Vec">Vec</a>&lt;<a class="primitive" href="https://doc.rust-lang.org/nightly/std/primitive.u8.html">u8</a>&gt;,
+    dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a>,
+    dev: &amp;<a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/device/enum.Device.html" title="enum candle_core::device::Device">Device</a>,
+) -&gt; <a class="type" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/error/type.Result.html" title="type candle_core::error::Result">Result</a>&lt;Self&gt;</h4></section></summary><div class="docblock"><p>Initializes a <code>VarBuilder</code> from a binary buffer in the safetensor format.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="method.from_slice_safetensors" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#658-661">Source</a><h4 class="code-header">pub fn <a href="#method.from_slice_safetensors" class="fn">from_slice_safetensors</a>(
+    data: &amp;'a [<a class="primitive" href="https://doc.rust-lang.org/nightly/std/primitive.u8.html">u8</a>],
+    dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a>,
+    dev: &amp;<a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/device/enum.Device.html" title="enum candle_core::device::Device">Device</a>,
+) -&gt; <a class="type" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/error/type.Result.html" title="type candle_core::error::Result">Result</a>&lt;Self&gt;</h4></section></summary><div class="docblock"><p>Initializes a <code>VarBuilder</code> from a binary slice in the safetensor format.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="method.from_npz" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#664-667">Source</a><h4 class="code-header">pub fn <a href="#method.from_npz" class="fn">from_npz</a>&lt;P: <a class="trait" href="https://doc.rust-lang.org/nightly/core/convert/trait.AsRef.html" title="trait core::convert::AsRef">AsRef</a>&lt;<a class="struct" href="https://doc.rust-lang.org/nightly/std/path/struct.Path.html" title="struct std::path::Path">Path</a>&gt;&gt;(
+    p: P,
+    dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a>,
+    dev: &amp;<a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/device/enum.Device.html" title="enum candle_core::device::Device">Device</a>,
+) -&gt; <a class="type" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/error/type.Result.html" title="type candle_core::error::Result">Result</a>&lt;Self&gt;</h4></section></summary><div class="docblock"><p>Initializes a <code>VarBuilder</code> that retrieves tensors stored in a numpy npz file.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="method.from_pth" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#670-673">Source</a><h4 class="code-header">pub fn <a href="#method.from_pth" class="fn">from_pth</a>&lt;P: <a class="trait" href="https://doc.rust-lang.org/nightly/core/convert/trait.AsRef.html" title="trait core::convert::AsRef">AsRef</a>&lt;<a class="struct" href="https://doc.rust-lang.org/nightly/std/path/struct.Path.html" title="struct std::path::Path">Path</a>&gt;&gt;(
+    p: P,
+    dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a>,
+    dev: &amp;<a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/device/enum.Device.html" title="enum candle_core::device::Device">Device</a>,
+) -&gt; <a class="type" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/error/type.Result.html" title="type candle_core::error::Result">Result</a>&lt;Self&gt;</h4></section></summary><div class="docblock"><p>Initializes a <code>VarBuilder</code> that retrieves tensors stored in a pytorch pth file.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="method.from_pth_with_state" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#676-684">Source</a><h4 class="code-header">pub fn <a href="#method.from_pth_with_state" class="fn">from_pth_with_state</a>&lt;P: <a class="trait" href="https://doc.rust-lang.org/nightly/core/convert/trait.AsRef.html" title="trait core::convert::AsRef">AsRef</a>&lt;<a class="struct" href="https://doc.rust-lang.org/nightly/std/path/struct.Path.html" title="struct std::path::Path">Path</a>&gt;&gt;(
+    p: P,
+    dtype: <a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/dtype/enum.DType.html" title="enum candle_core::dtype::DType">DType</a>,
+    state_key: &amp;<a class="primitive" href="https://doc.rust-lang.org/nightly/std/primitive.str.html">str</a>,
+    dev: &amp;<a class="enum" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/device/enum.Device.html" title="enum candle_core::device::Device">Device</a>,
+) -&gt; <a class="type" href="https://docs.rs/candle-core/0.11.1/x86_64-unknown-linux-gnu/candle_core/error/type.Result.html" title="type candle_core::error::Result">Result</a>&lt;Self&gt;</h4></section></summary><div class="docblock"><p>Initializes a <code>VarBuilder</code> that retrieves tensors stored in a pytorch pth file.
+similar to [<code>from_pth</code>] but requires a <code>state_key</code>.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="method.rename_f" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#709-712">Source</a><h4 class="code-header">pub fn <a href="#method.rename_f" class="fn">rename_f</a>&lt;F: <a class="trait" href="https://doc.rust-lang.org/nightly/core/ops/function/trait.Fn.html" title="trait core::ops::function::Fn">Fn</a>(&amp;<a class="primitive" href="https://doc.rust-lang.org/nightly/std/primitive.str.html">str</a>) -&gt; <a class="struct" href="https://doc.rust-lang.org/nightly/alloc/string/struct.String.html" title="struct alloc::string::String">String</a> + <a class="trait" href="https://doc.rust-lang.org/nightly/core/marker/trait.Sync.html" title="trait core::marker::Sync">Sync</a> + <a class="trait" href="https://doc.rust-lang.org/nightly/core/marker/trait.Send.html" title="trait core::marker::Send">Send</a> + 'static&gt;(
+    self,
+    f: F,
+) -&gt; Self</h4></section></summary><div class="docblock"><p>Gets a VarBuilder that applies some renaming function on tensor it gets queried for before
+passing the new names to the inner VarBuilder.</p>
+
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>candle::{Tensor, DType, Device};
+
+<span class="kw">let </span>a = Tensor::arange(<span class="number">0f32</span>, <span class="number">6f32</span>, <span class="kw-2">&amp;</span>Device::Cpu)<span class="question-mark">?</span>.reshape((<span class="number">2</span>, <span class="number">3</span>))<span class="question-mark">?</span>;
+<span class="kw">let </span>tensors: std::collections::HashMap&lt;<span class="kw">_</span>, <span class="kw">_</span>&gt; = [
+    (<span class="string">"foo"</span>.to_string(), a),
+]
+.into_iter()
+.collect();
+<span class="kw">let </span>vb = candle_nn::VarBuilder::from_tensors(tensors, DType::F32, <span class="kw-2">&amp;</span>Device::Cpu);
+<span class="macro">assert!</span>(vb.contains_tensor(<span class="string">"foo"</span>));
+<span class="macro">assert!</span>(vb.get((<span class="number">2</span>, <span class="number">3</span>), <span class="string">"foo"</span>).is_ok());
+<span class="macro">assert!</span>(!vb.contains_tensor(<span class="string">"bar"</span>));
+<span class="kw">let </span>vb = vb.rename_f(|f: <span class="kw-2">&amp;</span>str| <span class="kw">if </span>f == <span class="string">"bar" </span>{ <span class="string">"foo"</span>.to_string() } <span class="kw">else </span>{ f.to_string() });
+<span class="macro">assert!</span>(vb.contains_tensor(<span class="string">"bar"</span>));
+<span class="macro">assert!</span>(vb.contains_tensor(<span class="string">"foo"</span>));
+<span class="macro">assert!</span>(vb.get((<span class="number">2</span>, <span class="number">3</span>), <span class="string">"bar"</span>).is_ok());
+<span class="macro">assert!</span>(vb.get((<span class="number">2</span>, <span class="number">3</span>), <span class="string">"foo"</span>).is_ok());
+<span class="macro">assert!</span>(!vb.contains_tensor(<span class="string">"baz"</span>));</code></pre></div></div></details><section id="method.rename" class="method"><a class="src rightside" href="../../src/candle_nn/var_builder.rs.html#714-731">Source</a><h4 class="code-header">pub fn <a href="#method.rename" class="fn">rename</a>&lt;R: <a class="trait" href="trait.Renamer.html" title="trait candle_nn::var_builder::Renamer">Renamer</a> + <a class="trait" href="https://doc.rust-lang.org/nightly/core/marker/trait.Send.html" title="trait core::marker::Send">Send</a> + <a class="trait" href="https://doc.rust-lang.org/nightly/core/marker/trait.Sync.html" title="trait core::marker::Sync">Sync</a> + 'a&gt;(self, renamer: R) -&gt; Self</h4></section></div></details></div><script src="../../type.impl/candle_nn/var_builder/struct.VarBuilderArgs.js" data-self-path="candle_nn::var_builder::VarBuilder" async></script></section></div></main></div></body></html>
