@@ -1,0 +1,14 @@
+[package]
+name = "oxlm-data"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "OxLM data pipeline in Rust: batching, packed shards, Rust corpus build, near-dedup, decontamination"
+
+[dependencies]
+oxlm-tokenizer = { path = "../oxlm-tokenizer" }
+candle-core = { workspace = true }
+serde_json = { workspace = true }
+rand = { workspace = true }
+sha2 = { workspace = true }
+blake2 = { workspace = true }
