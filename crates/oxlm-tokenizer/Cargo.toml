@@ -1,0 +1,12 @@
+[package]
+name = "oxlm-tokenizer"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "OxLM byte-level BPE tokenizers (v2/v3) and char tokenizer — JSON-compatible with the Python implementation"
+
+[dependencies]
+serde_json = { workspace = true }
+fancy-regex = { workspace = true }
+
+[dev-dependencies]

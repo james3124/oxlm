@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["crates/oxlm-tokenizer"]
+
+[workspace.dependencies]
+serde_json = "1.0.157"
+fancy-regex = "0.21.0"
+
+[profile.release]
+opt-level = 3

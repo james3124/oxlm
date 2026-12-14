@@ -4,6 +4,9 @@
 |---|---|---|---|---|---|---|
 | Rust | 1.100.0 / 1.100.0 | https://doc.rust-lang.org/1.100.0/ | Official archive (rustup component) | 2026-12-14 | docs/rust-1.100.0/ | 1654 KiB (12 pages copied from the 918M component at ~/.rustup/toolchains/1.100.0-aarch64-unknown-linux-gnu/share/doc/rust/html/) |
 | candle (candle-core/candle-nn) | not a toolchain component / 0.11.1 | https://docs.rs/candle-core/0.11.1/candle_core/ and https://docs.rs/candle-nn/0.11.1/candle_nn/ | Individual pages | 2026-12-14 | docs/candle-0.11.1/ | 1681 KiB (20 pages) |
+| serde_json | (crate) / 1.0.157 | https://docs.rs/serde_json/1.0.157/serde_json/ | Individual pages | 2026-12-14 | docs/serde_json-1.0.157/ | ~136 KiB (4 pages) |
+| fancy-regex | (crate) / 0.21.0 | https://docs.rs/fancy-regex/0.21.0/fancy_regex/ | Individual pages | 2026-12-14 | docs/fancy-regex-0.21.0/ | ~186 KiB (2 pages) |
+| serde | (crate) / 1.0.230 | https://docs.rs/serde/1.0.230/serde/ | Individual pages | 2026-12-14 | docs/serde-1.0.230/ | ~19 KiB (1 page) |
 
 Notes:
 
