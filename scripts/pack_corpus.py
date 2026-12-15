@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing as mp
 import struct
 import sys
 from array import array
@@ -25,10 +26,26 @@ sys.path.insert(0, ".")
 from build_rust_corpus import deterministic_order
 from oxlm.tokenizers import load_tokenizer_file
 
+_WORKER: dict = {}
+
+
+def _init_worker(tokenizer_path: str, eos: int, dtype_code: str) -> None:
+    _WORKER["tok"] = load_tokenizer_file(Path(tokenizer_path))
+    _WORKER["eos"] = eos
+    _WORKER["dtype"] = dtype_code
+
+
+def _encode_task(raw: bytes) -> array:
+    ids = _WORKER["tok"].encode(raw.decode("utf-8", errors="replace"))
+    ids.append(_WORKER["eos"])
+    out = array(_WORKER["dtype"])
+    out.fromlist(ids)
+    return out
+
 
 def pack_corpus(corpus_dir: Path, tokenizer_path: Path, out_prefix: Path,
                 shard_tokens: int = 4_000_000, exclude_paths: set | None = None,
-                shuffle: bool = False) -> dict:
+                shuffle: bool = False, workers: int = 1) -> dict:
     tok = load_tokenizer_file(tokenizer_path)
     eos = tok.special_to_id["<|eos|>"]
     dtype_code = "H" if tok.vocab_size < 65535 else "I"
@@ -45,9 +62,18 @@ def pack_corpus(corpus_dir: Path, tokenizer_path: Path, out_prefix: Path,
         excluded = len(manifest) - len(kept)
         manifest = kept
 
-    by_source: dict[str, bytes] = {}
-    for src in {m["source"] for m in manifest}:
-        by_source[src] = (corpus_dir / f"{src}.txt").read_bytes()
+    # Read documents on demand instead of loading every source .txt: the full
+    # cyber corpus is multi-GB and must not be duplicated into each worker.
+    handles: dict[str, object] = {}
+
+    def doc_bytes(rec: dict) -> bytes:
+        src = rec["source"]
+        h = handles.get(src)
+        if h is None:
+            h = open(corpus_dir / f"{src}.txt", "rb")
+            handles[src] = h
+        h.seek(rec["offset"])
+        return h.read(rec["length"])
 
     files: list[str] = []
     buf = array(dtype_code)
@@ -62,17 +88,47 @@ def pack_corpus(corpus_dir: Path, tokenizer_path: Path, out_prefix: Path,
         files.append(name)
         buf = array(dtype_code)
 
-    for rec in manifest:
-        raw = by_source[rec["source"]][rec["offset"]: rec["offset"] + rec["length"]]
-        ids = tok.encode(raw.decode("utf-8", errors="replace"))
-        ids.append(eos)
-        buf.fromlist(ids)
-        total_tokens += len(ids)
-        if len(buf) >= shard_tokens:
-            # Split exactly at shard boundary would cut a doc; fine for
-            # training (we slice windows across the whole stream anyway in
-            # the packed layout) — but keep it simple: flush whole buffer.
-            flush()
+    def tasks():
+        for rec in manifest:
+            raw = doc_bytes(rec)
+            if workers > 1:
+                yield raw
+            else:
+                ids = tok.encode(raw.decode("utf-8", errors="replace"))
+                ids.append(eos)
+                arr = array(dtype_code)
+                arr.fromlist(ids)
+                yield arr
+
+    pool = None
+    ok = False
+    try:
+        if workers > 1:
+            methods = mp.get_all_start_methods()
+            ctx = mp.get_context("fork") if "fork" in methods else mp.get_context()
+            pool = ctx.Pool(workers, initializer=_init_worker,
+                            initargs=(str(tokenizer_path), eos, dtype_code))
+            encoded = pool.imap(_encode_task, tasks(), chunksize=8)
+        else:
+            encoded = tasks()
+        for arr in encoded:
+            buf.extend(arr)
+            total_tokens += len(arr)
+            if len(buf) >= shard_tokens:
+                # Split exactly at shard boundary would cut a doc; fine for
+                # training (we slice windows across the whole stream anyway in
+                # the packed layout) — but keep it simple: flush whole buffer.
+                flush()
+        ok = True
+    finally:
+        if pool is not None:
+            if ok:
+                pool.close()
+            else:
+                pool.terminate()
+            pool.join()
+        for h in handles.values():
+            h.close()
     flush()
 
     meta = {
@@ -113,6 +169,8 @@ def main():
                    help="contaminated.jsonl from decontaminate.py: skip these (source,path) docs")
     p.add_argument("--shuffle-docs", action="store_true",
                    help="deterministic shuffle of doc order across sources")
+    p.add_argument("--workers", type=int, default=1,
+                   help="parallel encode processes (Kaggle: 4)")
     p.add_argument("--verify", default=None, help="verify a .meta.json and exit")
     args = p.parse_args()
     if args.verify:
@@ -129,7 +187,7 @@ def main():
                          (json.loads(l) for l in Path(args.exclude_list).read_text().splitlines() if l.strip())}
     meta = pack_corpus(Path(args.corpus_dir), Path(args.tokenizer), out_prefix,
                        shard_tokens=args.shard_tokens, exclude_paths=exclude_paths,
-                       shuffle=args.shuffle_docs)
+                       shuffle=args.shuffle_docs, workers=max(1, args.workers))
     print(f"packed {meta['docs']:,} docs -> {meta['tokens']:,} tokens "
           f"({len(meta['files'])} shards, {meta['dtype']})")
     print(f"meta -> {out_prefix.with_suffix('.meta.json')}")

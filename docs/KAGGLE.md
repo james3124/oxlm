@@ -27,11 +27,18 @@ The Kaggle path below remains supported (dataset + kernel push via API).
 
 **v3 status (2026-12-13):** dataset `cideagino/oxlm-packclean` v3 uploaded (code zip from oxlm `463cfb5` + unchanged packclean shards), kernel `cideagino/oxlm-pilot-training` **version 4** pushed (QUEUED at push time). Fixed recipe: GradScaler+fp16, LR 0.0006, RMSNorm/RoPE/SwiGLU/QK-norm, best-val checkpointing — v2 diverged (loss 9.76→92.85) under fp16 without scaler and its checkpoint is unusable. Watch at https://www.kaggle.com/code/cideagino/oxlm-pilot-training ; checkpoints land in the kernel Output (`pilot20m.pt` + `pilot20m_best.pt` + log). Download outputs when complete, then evaluate before any Phase 6 (SFT/GRPO) work.
 
+**v4 status (2026-12-15):** the notebooks now train with **JEPA + SIGReg-on-KV** (`--jepa-weight 0.1 --sigreg-kv-weight 0.01 --sigreg-kv-projections 128`; the regularizer is λ=0.01 per arXiv:2607.17019 and costs <0.35% perplexity) and the after-training cell generates with the **incremental KV cache** (`oxlm.generate --use-kv-cache`). Rebuild the code zip from the working tree (`python scripts/build_kaggle_zip.py`), upload it as a new version of `cideagino/oxlm-packclean`, and push kernel `cideagino/oxlm-pilot-training`. MTLA/CLA stay out of this recipe (MTLA needs MLA+learned positions; CLA is a separate matched ablation).
+
 ## 1. Prepare the upload (from this machine, once packclean exists)
 
 Upload a Kaggle Dataset containing:
 
 - `packclean-*.bin` + `packclean.meta.json` (from `scripts/pack_corpus.py`, decontaminated + doc-shuffled) — ~36MB, trivial for a Dataset
+- `oxlm-code.zip` — the training code, rebuilt per code version. Build it deterministically from the working tree (uncommitted work included) and upload it with the shards:
+
+```bash
+python scripts/build_kaggle_zip.py          # -> oxlm-code.zip (~0.24 MB, 39 files)
+```
 
 The tokenizer needs **no upload**: `code_bpe_v2_16k.json` is bundled in the
 repo package (`oxlm/data/`), so in the notebook it's just
@@ -104,6 +111,48 @@ Checkpoints/logs land in `/kaggle/working/` — download them from the
 notebook's Output tab (or save as a new Dataset version) before the session
 ends. Kaggle sessions time out (~12h) and `/kaggle/working` is wiped between
 versions — `--save-every` + frequent manual downloads are the safety net.
+
+## 7. Full cyber-security run (Vyber07/cyber-security, gated)
+
+The dedicated kernel is `cideagino/oxlm-cybersec-training`
+(`notebooks/kaggle_cybersec.ipynb`, copy in `notebooks/kaggle_kernel/cybersec.ipynb`),
+GPU T4 x2, Internet on, code dataset `cideagino/oxlm-packclean` attached.
+
+1. Accept the terms at
+   https://huggingface.co/datasets/Vyber07/cyber-security and add your
+   `hf_...` token as a Kaggle Secret named **`HF_TOKEN`**
+   (Add-ons → Secrets). The notebook reads it through `kaggle_secrets`.
+2. Run all cells. Everything stays on Kaggle's disk:
+   - the repo is ~11.7 GB including duplicate copies; `hf_download.py`
+     collapses name-level duplicates and downloads every unique file
+     (**~4.1 GB**, 192 files, caps `0 0`);
+   - `.jsonl` is read line by line and `hf_to_corpus.py` streams the full
+     corpus to disk (no 250 MB cap, no multi-GB RAM blob); the raw download
+     is then deleted. The converter covers every record shape in the tree:
+     ShareGPT, Instruction/IO, OpenAI `messages`, flat
+     `system`/`user`/`assistant`, and plain `text` PDF chunks (the 660 MB
+     `aws_pdf_chunks.json` and 626 MB single-turn files used to be skipped);
+   - `pack_corpus.py --workers 4` packs the full corpus (measured 9.7 →
+     28.0 MB/min locally, ~120k tokens/s; ~1h45m for a 3 GB text corpus).
+3. The training step count is computed from the packed token count:
+   `2 * tokens / (32 * 1024)`, clamped to 2,000–30,000 to stay inside the
+   ~12 h session. Checkpoints every 1,000 steps, `--max-disk-mb 5120`.
+
+Publish the kernel without burning a GPU run until the secret exists:
+
+```bash
+kaggle kernels push -p notebooks/kaggle_kernel --no-run
+```
+
+After the secret is set, open the kernel on Kaggle and **Run All** (or push
+again without `--no-run`). Rebuild the code dataset first whenever the
+working tree changes:
+
+```bash
+python scripts/build_kaggle_zip.py
+cp oxlm-code.zip <dataset-upload-dir>/oxlm-code.zip
+kaggle datasets version -p <dataset-upload-dir> -m "code update" -r skip
+```
 
 ## Storage budget (Kaggle working/dataset quotas)
 

@@ -48,6 +48,34 @@ class TestPackCorpus(unittest.TestCase):
             self.assertEqual(list(tokens), expected)
             self.assertEqual(meta["tokens"], len(expected))
 
+    def test_workers_match_single_process(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            corpus = root / "corpus"; corpus.mkdir()
+            docs = [f"fn doc{i}() {{ let x = {i}; }}" for i in range(40)]
+            body = "\n\n".join(docs) + "\n"
+            (corpus / "cargo_rs.txt").write_text(body, encoding="utf-8")
+            manifest, offset = [], 0
+            for i, doc in enumerate(docs):
+                n = len(doc.encode())
+                manifest.append({"source": "cargo_rs", "path": f"doc{i}.rs",
+                                 "sha256": f"h{i}", "bytes": n,
+                                 "offset": offset, "length": n})
+                offset += n + 2
+            (corpus / "manifest.jsonl").write_text(
+                "\n".join(json.dumps(m) for m in manifest) + "\n")
+            tok = BPETokenizer.train(body * 5, vocab_size=400, verbose=False)
+            tok_path = root / "tok.json"; tok.save(tok_path)
+
+            single = pack_corpus(corpus, tok_path, root / "single", shard_tokens=20)
+            multi = pack_corpus(corpus, tok_path, root / "multi", shard_tokens=20,
+                                workers=2)
+            self.assertEqual(single["tokens"], multi["tokens"])
+            self.assertEqual(len(single["files"]), len(multi["files"]))
+            for name, mname in zip(single["files"], multi["files"]):
+                self.assertEqual((root / name).read_bytes(),
+                                 (root / mname).read_bytes())
+
     def test_exclude_and_shuffle(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
