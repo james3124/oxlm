@@ -22,3 +22,6 @@ docs/jepa-papers/
 
 # Rust
 target/
+
+# graphify build cache (regenerated; graph.json/html/report stay tracked)
+graphify-out/cache/
