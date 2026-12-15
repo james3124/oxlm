@@ -13,6 +13,10 @@
 | blake2 | (crate) / 0.11.0 | https://docs.rs/blake2/0.11.0/blake2/ | Individual pages | 2026-12-14 | docs/blake2-0.11.0/ | ~18 KiB (1 page) |
 | clap | (crate) / 4.6.10 | https://docs.rs/clap/4.6.10/clap/ | Individual pages | 2026-12-14 | docs/clap-4.6.10/ | ~28 KiB (1 page) |
 | ureq | (crate) / 3.6.0 | https://docs.rs/ureq/3.6.0/ureq/ | Individual pages | 2026-12-14 | docs/ureq-3.6.0/ | ~50 KiB (1 page) |
+| Python | 3.12.3 (installed, `python3 --version`) / >=3.10 (pyproject) | https://docs.python.org/3.12/library/dataclasses.html | Individual pages | 2026-12-15 | docs/python-3.12/library-dataclasses.html | 125 KiB (1 page; page itself is Python 3.12.16 docs — same 3.12 series, minor-version discrepancy recorded) |
+| PyTorch | 2.15.0+cpu (installed, `.venv`) / >=2.0 optional extra | https://docs.pytorch.org/docs/2.15/generated/torch.nn.Module.html and https://docs.pytorch.org/docs/2.15/notes/autograd.html | Individual pages | 2026-12-15 | docs/pytorch-2.15.0/ (nn-module.html, no-grad.html) | ~945 KiB (2 pages) |
+| arXiv JEPA papers (research sources, not language docs) | n/a / n/a | https://arxiv.org/pdf/<id> per paper | Official PDF | 2026-12-15 | docs/jepa-papers/<id>.pdf (30 PDFs) | see research/jepa/SOURCES.tsv (per-file bytes + sha256_12) |
+| MED — Multi-Encoder-Decoder Transformer (arXiv:2006.10414) | n/a / n/a | https://arxiv.org/pdf/2006.10414 | Official PDF | 2026-12-15 | docs/papers/2006.10414-multi-encoder-decoder.pdf | 1,224,530 bytes |
 
 Notes:
 

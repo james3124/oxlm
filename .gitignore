@@ -12,6 +12,11 @@ checkpoints/
 logs/
 *.pt
 *.pth
+# Kaggle code bundle (rebuild: python scripts/build_kaggle_zip.py)
+oxlm-code.zip
+# Downloaded paper PDFs are large; provenance lives in docs/MANIFEST.md and
+# research/jepa/SOURCES.tsv (bytes + sha256_12 per file).
+docs/jepa-papers/
 .env
 .DS_Store
 
