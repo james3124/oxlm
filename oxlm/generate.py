@@ -22,6 +22,8 @@ def main():
     p.add_argument("--temperature", type=float, default=0.8)
     p.add_argument("--top-k", type=int, default=40)
     p.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
+    p.add_argument("--use-kv-cache", action="store_true",
+                   help="incremental KV-cache decode (mha/gqa/mla; capped at block_size)")
     args = p.parse_args()
 
     device = get_device(args.device)
@@ -38,8 +40,9 @@ def main():
         ctx = torch.tensor([prompt_ids[-model.cfg.block_size:]], dtype=torch.long, device=device)
     else:
         ctx = torch.zeros((1, 1), dtype=torch.long, device=device)
-    out = model.generate(ctx, max_new_tokens=args.tokens,
-                         temperature=args.temperature, top_k=args.top_k or None)
+    gen = model.generate_cached if args.use_kv_cache else model.generate
+    out = gen(ctx, max_new_tokens=args.tokens,
+              temperature=args.temperature, top_k=args.top_k or None)
     print(tok.decode(out[0].tolist()))
 
 

@@ -19,11 +19,16 @@ all default OFF so the vanilla baseline above stays the control run:
     block-sparse kernel; our block_size<=128 toy doesn't need either.
   - moe_experts>0: shared expert(s) + routed experts, aux-loss-free bias balancing
   - mtp_depth>0: multi-token prediction auxiliary heads (t+2, t+3, ...)
+  - jepa_weight>0: JEPA latent-prediction auxiliary loss — a small predictor
+    predicts the EMA target-encoder's hidden state at t+jepa_horizon from the
+    online hidden state at t (representation-space loss, stop-gradient target;
+    see docs/JEPA_RESEARCH_PAPER.md). Default 0 = off.
 
 No HuggingFace models here. Every line is yours to debug.
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 
 import torch
@@ -70,6 +75,22 @@ class GPTConfig:
     qk_norm: bool = False             # RMSNorm on Q/K per head before RoPE (Qwen3/4 stability)
     mtp_depth: int = 0                # >0: extra blocks predict t+2, t+3, ...
     mtp_weight: float = 0.3           # loss weight on auxiliary MTP losses
+    # --- JEPA latent prediction (defaults = off; docs/JEPA_RESEARCH_PAPER.md) ---
+    jepa_weight: float = 0.0          # >0: weight on JEPA latent aux loss (0 = off)
+    jepa_horizon: int = 4             # predict target-encoder hidden at t+horizon
+    jepa_momentum: float = 0.996      # EMA decay for the JEPA target encoder
+    jepa_loss: str = "smooth_l1"      # "smooth_l1" | "cosine" | "mse" | "stp" (latent space)
+    # "stp" = Semantic Tube Prediction (arXiv:2602.22617): identity-predictor
+    # geodesic regularizer on hidden-state differences; no target encoder,
+    # no predictor, no extra forward pass. All other values use the EMA
+    # target-encoder + predictor recipe above.
+    # --- SIGReg-on-KV (arXiv:2607.17019; defaults = off) ---
+    sigreg_kv_weight: float = 0.0     # >0: SIGReg normality loss on cached K/V tensors
+    sigreg_kv_projections: int = 128  # random sketch directions per step (paper: 256)
+    # --- MTLA (arXiv:2505.13544; MLA-only temporal KV compression) ---
+    mtla_stride: int = 1              # >1: merge every `stride` adjacent MLA latents in cache
+    # --- Cross-Layer Attention (arXiv:2405.12981; default 1 = off) ---
+    cla_factor: int = 1               # >1: each group of N layers shares one KV projection
     moe_experts: int = 0              # >0: routed experts replace the dense MLP
     moe_topk: int = 2
     moe_shared_experts: int = 1       # always-on shared experts (DeepSeekMoE)
@@ -108,6 +129,29 @@ class GPTConfig:
                 self.q_latent_dim = self.n_embd
             assert self.kv_latent_dim > 0 and self.q_latent_dim > 0
         assert self.mtp_depth >= 0
+        assert self.jepa_weight >= 0, "jepa_weight must be >= 0 (0 = JEPA off)"
+        assert self.jepa_horizon >= 1, "jepa_horizon must be >= 1"
+        assert 0.0 <= self.jepa_momentum < 1.0, "jepa_momentum must be in [0, 1)"
+        assert self.jepa_loss in ("smooth_l1", "cosine", "mse", "stp"), self.jepa_loss
+        if self.jepa_weight > 0:
+            # v1 target encoder mirrors the plain pre-norm trunk only.
+            assert not self.attn_residuals, "JEPA + AttnRes not supported (v1)"
+            assert self.ngram_vocab_size == 0, "JEPA + n-gram embeddings not supported (v1)"
+            assert self.cla_factor == 1, "JEPA + Cross-Layer Attention not supported (v1)"
+        assert self.sigreg_kv_weight >= 0, "sigreg_kv_weight must be >= 0 (0 = off)"
+        assert self.sigreg_kv_projections >= 1, "sigreg_kv_projections must be >= 1"
+        assert self.mtla_stride >= 1, "mtla_stride must be >= 1 (1 = plain MLA, no temporal merging)"
+        if self.mtla_stride > 1:
+            assert self.attn_type in ("mla", "hybrid"), "MTLA requires attn_type='mla' (or 'hybrid')"
+            assert self.pos_type == "learned", (
+                "MTLA v1 requires pos_type='learned' "
+                "(decoupled-RoPE keys not implemented)")
+        assert self.cla_factor >= 1, "cla_factor must be >= 1 (1 = off)"
+        if self.cla_factor > 1:
+            assert self.attn_type in ("mha", "gqa"), (
+                "Cross-Layer Attention requires attn_type='mha' or 'gqa' (v1)")
+            assert not self.attn_residuals, (
+                "Cross-Layer Attention + AttnRes not supported (v1)")
         if self.moe_experts > 0:
             assert 1 <= self.moe_topk <= self.moe_experts
             assert self.moe_shared_experts >= 0
@@ -181,14 +225,69 @@ class KDAAttention(nn.Module):
         return self.resid_dropout(self.proj(y))
 
 
+def _cla_plan(n_layer: int, factor: int):
+    """Layer-group plan for Cross-Layer Attention (arXiv:2405.12981).
+
+    Consecutive groups of `factor` layers share one KV projection; the first
+    group takes the remainder (paper Fig. 2), e.g. n=10, f=3 ->
+    sizes [1,3,3,3] and leaders [0,1,4,7]. factor<=1 -> every layer leads.
+    Returns (leader_indices, group_sizes)."""
+    if factor <= 1:
+        return list(range(n_layer)), [1] * n_layer
+    n_groups = (n_layer + factor - 1) // factor
+    first = n_layer - factor * (n_groups - 1)
+    sizes = [first] + [factor] * (n_groups - 1)
+    leaders, idx = [], 0
+    for size in sizes:
+        leaders.append(idx)
+        idx += size
+    return leaders, sizes
+
+
 def _make_attn(cfg: GPTConfig, layer_idx: int = 0):
     if cfg.attn_type in ("hybrid", "hybrid_dsa"):
         # K3 pattern: 3 KDA layers then 1 global layer, repeating; final layer global.
         # hybrid -> MLA quarters (K3.0), hybrid_dsa -> DSA quarters (K3.1/Qwen4-style).
         if layer_idx % 4 == 3 or layer_idx == cfg.n_layer - 1:
-            return CausalSelfAttention(cfg)  # effective type mla/dsa (see its __init__)
+            return CausalSelfAttention(cfg, layer_idx)  # effective type mla/dsa (see its __init__)
         return KDAAttention(cfg)
-    return CausalSelfAttention(cfg)
+    return CausalSelfAttention(cfg, layer_idx)
+
+
+def _sigreg_loss(x: torch.Tensor, projections: int) -> torch.Tensor:
+    """Sketched Epps-Pulley SIGReg (LeJEPA, arXiv:2607.17019 App. A).
+
+    Pushes the sample distribution of x toward isotropic Gaussian along
+    random unit projections. x: (B, ..., D) — batch is the sample axis of
+    the empirical characteristic function; every other dim is a group
+    (head/position) whose statistic is averaged. EP = B * integral over
+    [-3, 3] of |phi_hat(t) - phi(t)|^2 phi(t) dt (phi = N(0,1) CF), via a
+    17-knot trapezoid on [0, 3] with evenness doubling. Fresh directions
+    are drawn per call (per training step). Computed in float32, chunked
+    over groups to bound the (B, group, m, knots) complex tensor.
+    """
+    B, D = x.shape[0], x.shape[-1]
+    xf = x.float().reshape(B, -1, D)
+    G = xf.shape[1]
+    m = int(projections)
+    dirs = torch.randn(D, m, device=x.device, dtype=torch.float32)
+    dirs = dirs / dirs.norm(dim=0, keepdim=True).clamp_min(1e-12)
+    proj = torch.einsum("bgd,dm->bgm", xf, dirs)  # (B, G, m)
+    knots = torch.linspace(0.0, 3.0, 17, device=x.device)
+    trapw = torch.full_like(knots, 3.0 / 16.0)
+    trapw[0] *= 0.5
+    trapw[-1] *= 0.5
+    target = torch.exp(-0.5 * knots * knots)
+    per_group = max(1, B * m * 17)
+    gchunk = max(1, 4_000_000 // per_group)
+    total = proj.new_zeros(())
+    for s0 in range(0, G, gchunk):
+        pseg = proj[:, s0:s0 + gchunk, :]
+        ang = pseg.unsqueeze(-1) * knots
+        ecf = torch.exp(1j * ang).mean(dim=0)  # (g, m, K)
+        integ = (((ecf.real - target) ** 2 + ecf.imag ** 2) * target * trapw).sum(dim=-1)
+        total = total + (2.0 * B * integ).sum()
+    return total / (G * m)
 
 
 class CausalSelfAttention(nn.Module):
@@ -202,15 +301,15 @@ class CausalSelfAttention(nn.Module):
       the cacheable state per token is `kv_latent_dim` floats instead of
       2*n_head*head_dim. Notes vs production MLA (DeepSeek-V2/V3):
       * Production inference absorbs the up-projections into Q/O and caches
-        only latents; our generate() recomputes the full sequence (no KV
-        cache yet), so forward() just uses compress->expand directly —
+        only latents; forward() uses compress->expand directly (also in
+        generate_cached, which caches latents and re-expands per step) —
         mathematically the same function the absorbed form computes.
       * Production MLA needs decoupled RoPE because RoPE on keys does not
         commute with low-rank absorption. We use learned positional
         embeddings (added before this module), so the issue doesn't arise.
     """
 
-    def __init__(self, cfg: GPTConfig):
+    def __init__(self, cfg: GPTConfig, layer_idx: int = 0):
         super().__init__()
         assert cfg.n_embd % cfg.n_head == 0
         self.cfg = cfg
@@ -220,6 +319,19 @@ class CausalSelfAttention(nn.Module):
         self.attn_type = ("mla" if cfg.attn_type in ("mla", "hybrid")
                           else "dsa" if cfg.attn_type in ("dsa", "hybrid_dsa")
                           else cfg.attn_type)
+        # Cross-Layer Attention (arXiv:2405.12981): only the first layer of
+        # each group (leader) owns a kv_proj; followers reuse the leader's
+        # K/V activations. MTP blocks (layer_idx >= n_layer) are outside the
+        # trunk grouping and always lead.
+        self.layer_idx = layer_idx
+        if (cfg.cla_factor > 1 and layer_idx < cfg.n_layer
+                and self.attn_type in ("mha", "gqa")):
+            leaders, _sizes = _cla_plan(cfg.n_layer, cfg.cla_factor)
+            self.cla_leader = layer_idx in leaders
+            self.cla_leader_idx = max(l for l in leaders if l <= layer_idx)
+        else:
+            self.cla_leader = True
+            self.cla_leader_idx = layer_idx
         self.n_kv = cfg.n_head if self.attn_type == "mla" else cfg.n_kv_heads
         if self.attn_type == "mla":
             self.q_down = nn.Linear(cfg.n_embd, cfg.q_latent_dim, bias=False)
@@ -229,7 +341,8 @@ class CausalSelfAttention(nn.Module):
             self.v_up = nn.Linear(cfg.kv_latent_dim, cfg.n_head * self.head_dim, bias=False)
         else:
             self.q_proj = nn.Linear(cfg.n_embd, cfg.n_head * self.head_dim, bias=False)
-            self.kv_proj = nn.Linear(cfg.n_embd, 2 * self.n_kv * self.head_dim, bias=False)
+            if self.cla_leader:
+                self.kv_proj = nn.Linear(cfg.n_embd, 2 * self.n_kv * self.head_dim, bias=False)
         if self.attn_type == "dsa":
             # Lightning indexer (MQA): many query heads, one shared key head.
             self.dsa_index_heads = cfg.dsa_index_heads
@@ -240,6 +353,16 @@ class CausalSelfAttention(nn.Module):
             self.q_norm = RMSNorm(self.head_dim)
             self.k_norm = RMSNorm(self.head_dim)
         self.last_aux_loss = None
+        self.last_sigreg_loss = None
+        # MTLA (arXiv:2505.13544): hypernetwork merge weights for temporal
+        # compression of the MLA latent cache. Only built when enabled.
+        self.mtla_stride = cfg.mtla_stride if self.attn_type == "mla" else 1
+        if self.attn_type == "mla" and cfg.mtla_stride > 1:
+            self.kv_norm = nn.LayerNorm(cfg.kv_latent_dim)
+            n_chunks = (cfg.block_size + cfg.mtla_stride - 1) // cfg.mtla_stride
+            self.mtla_pe = nn.Embedding(n_chunks, cfg.kv_latent_dim)
+            self.mtla_c = nn.Linear(cfg.kv_latent_dim, 1, bias=False)
+            self.mtla_pe_lin = nn.Linear(cfg.kv_latent_dim, 1, bias=False)
         self.ssa_block_size = cfg.ssa_block_size
         self.ssa_topk_blocks = cfg.ssa_topk_blocks
         self.ssa_local_window = cfg.ssa_local_window
@@ -255,11 +378,14 @@ class CausalSelfAttention(nn.Module):
         self.attn_dropout = nn.Dropout(cfg.dropout)
         self.resid_dropout = nn.Dropout(cfg.dropout)
 
-    def _apply_rope(self, x: torch.Tensor) -> torch.Tensor:
-        """Rotate pairs of x's last dim by position. x: (B,H,T,D)."""
+    def _apply_rope(self, x: torch.Tensor, position_offset: int = 0) -> torch.Tensor:
+        """Rotate pairs of x's last dim by position. x: (B,H,T,D).
+
+        position_offset>0 is the cached-decode case: x holds only the newest
+        tokens, whose absolute positions start at position_offset."""
         T = x.shape[2]
-        cos = self.rope_cos[:T].unsqueeze(0).unsqueeze(0)  # (1,1,T,D/2)
-        sin = self.rope_sin[:T].unsqueeze(0).unsqueeze(0)
+        cos = self.rope_cos[position_offset:position_offset + T].unsqueeze(0).unsqueeze(0)
+        sin = self.rope_sin[position_offset:position_offset + T].unsqueeze(0).unsqueeze(0)
         x1, x2 = x[..., 0::2], x[..., 1::2]
         return torch.stack([x1 * cos - x2 * sin, x2 * cos + x1 * sin], dim=-1).flatten(-2)
 
@@ -372,43 +498,210 @@ class CausalSelfAttention(nn.Module):
         probs = self.attn_dropout(probs) if self.training else probs
         return torch.einsum("bhts,bhsd->bhtd", probs, v)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        B, T, C = x.shape
-        if self.attn_type == "mla":
-            q = self.q_up(self.q_down(x)).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
-            k, v = self.expand_kv(self.kv_down(x))
+    def _sigreg_on(self, *tensors: torch.Tensor):
+        """Record SIGReg-on-KV loss for this forward (training only, weight>0).
+        GPT.forward aggregates last_sigreg_loss across layers (like DSA aux)."""
+        if self.cfg.sigreg_kv_weight > 0 and self.training and torch.is_grad_enabled():
+            self.last_sigreg_loss = torch.stack(
+                [_sigreg_loss(t, self.cfg.sigreg_kv_projections) for t in tensors]).mean()
         else:
-            # (B, n_head, T, head_dim)
+            self.last_sigreg_loss = None
+
+    def _sdpa(self, q, k, v, position_offset: int, past_len: int):
+        """SDPA with KV-cache alignment. past_len=0 is the ordinary causal
+        training path (is_causal=True: position t attends only to <= t —
+        the single most important line in the file; remove it and the model
+        cheats by looking at the answer). With a cache, queries are the
+        newest tokens at absolute positions position_offset..; single-token
+        decode needs no mask, multi-token chunks get an explicit one."""
+        p = self.attn_dropout.p if self.training else 0.0
+        if past_len == 0:
+            return F.scaled_dot_product_attention(q, k, v, dropout_p=p, is_causal=True)
+        if q.shape[2] == 1:
+            return F.scaled_dot_product_attention(q, k, v, dropout_p=p, is_causal=False)
+        Tn, Tk = q.shape[2], k.shape[2]
+        pos_q = position_offset + torch.arange(Tn, device=q.device)
+        pos_k = torch.arange(Tk, device=k.device)
+        mask = pos_k[None, :] <= pos_q[:, None]
+        return F.scaled_dot_product_attention(
+            q, k, v, attn_mask=mask[None, None].expand(q.shape[0], q.shape[1], Tn, Tk),
+            dropout_p=p, is_causal=False)
+
+    def _forward_mtla(self, x, past_kv, position_offset, return_kv):
+        """MTLA (arXiv:2505.13544): MLA latents merged along time by a
+        hypernetwork. Training/prefill (past_kv=None) computes cumulative
+        partial merges in parallel and attends with the stride-aware mask
+        (query t -> its own partial merge + completed chunk merges), which
+        is exactly what incremental cached decode sees. Cache state is the
+        compressed latent sequence (B, n_chunks, r); the last entry is the
+        current chunk's partial merge and is updated in place per token."""
+        B, T, C = x.shape
+        s = self.mtla_stride
+        q = self.q_up(self.q_down(x)).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
+        if getattr(self, "q_norm", None) is not None:
+            q = self.q_norm(q)
+        c = self.kv_norm(self.kv_down(x))  # (B,T,r), paper applies LN to latents
+        self._sigreg_on(c)
+        gpos = position_offset + torch.arange(T, device=x.device)
+        chunk_idx = gpos // s
+        # Hypernetwork scalar weights: sigmoid(Linear(c_t) * Linear(pe_chunk))
+        b = self.mtla_pe_lin(self.mtla_pe(chunk_idx)).squeeze(-1)  # (T,)
+        a = self.mtla_c(c).squeeze(-1)  # (B,T)
+        w = torch.sigmoid(a * b.unsqueeze(0))
+        wc = w.unsqueeze(-1) * c
+        if past_kv is None:
+            if position_offset != 0:
+                raise ValueError("MTLA prefill requires position_offset=0")
+            nchunk = (T + s - 1) // s
+            pad = nchunk * s - T
+            wcp = F.pad(wc, (0, 0, 0, pad)) if pad else wc
+            partial = wcp.view(B, nchunk, s, -1).cumsum(dim=2).view(B, nchunk * s, -1)[:, :T]
+            ends = [min((j + 1) * s - 1, T - 1) for j in range(nchunk)]
+            present = partial[:, ends]  # completed/partial chunk merges
+            k, v = self.expand_kv(partial)
+            if getattr(self, "k_norm", None) is not None:
+                k = self.k_norm(k)
+            rows = torch.arange(T, device=x.device).unsqueeze(1)
+            cols = torch.arange(T, device=x.device).unsqueeze(0)
+            is_end = torch.zeros(T, dtype=torch.bool, device=x.device)
+            is_end[ends] = True
+            allowed = (cols == rows) | (is_end.unsqueeze(0) & (cols < rows))
+            scores = torch.einsum("bhtd,bhsd->bhts", q, k) / (self.head_dim ** 0.5)
+            scores = scores.masked_fill(~allowed[None, None], float("-inf"))
+            probs = torch.softmax(scores, dim=-1)
+            probs = self.attn_dropout(probs) if self.training else probs
+            y = torch.einsum("bhts,bhsd->bhtd", probs, v)
+        else:
+            if T != 1:
+                raise ValueError(
+                    "MTLA cached decode requires single-token steps (T=1); "
+                    "use an uncached forward for prefill")
+            j = int(chunk_idx[0].item())
+            off = int(gpos[0].item()) % s
+            if off == 0:
+                present = torch.cat([past_kv, wc], dim=1)
+            else:
+                if past_kv.shape[1] != j + 1:
+                    raise ValueError(
+                        f"MTLA cache/chunk mismatch: cache has {past_kv.shape[1]} "
+                        f"chunks, position implies chunk {j}")
+                present = past_kv.clone()
+                present[:, -1] = present[:, -1] + wc[:, 0]
+            k, v = self.expand_kv(present)
+            if getattr(self, "k_norm", None) is not None:
+                k = self.k_norm(k)
+            y = F.scaled_dot_product_attention(
+                q, k, v, dropout_p=self.attn_dropout.p if self.training else 0.0,
+                is_causal=False)
+        y = y.transpose(1, 2).contiguous().view(B, T, C)
+        out = self.resid_dropout(self.proj(y))
+        return (out, present) if return_kv else out
+
+    def _forward_follower(self, x, shared_kv, position_offset, return_kv):
+        """CLA follower (arXiv:2405.12981): own Q projection, group leader's
+        K/V activations — the complete sequence through the current token,
+        post-norm/post-RoPE, at the leader's n_kv heads. The follower owns no
+        kv_proj and keeps no cache of its own (its cache entry is the
+        leader's), so shared_kv already contains everything to attend to."""
+        if self.cla_leader:
+            raise ValueError("shared_kv passed to a CLA leader layer")
+        B, T, C = x.shape
+        q = self.q_proj(x).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
+        if getattr(self, "q_norm", None) is not None:
+            q = self.q_norm(q)
+        if self.pos_type == "rope":
+            q = self._apply_rope(q, position_offset)
+        k_all, v_all = shared_kv
+        k, v = k_all, v_all
+        if self.n_kv < self.n_head:  # GQA: expand shared heads per group
+            rep = self.n_head // self.n_kv
+            k = k.repeat_interleave(rep, dim=1)
+            v = v.repeat_interleave(rep, dim=1)
+        past_len = k_all.shape[2] - T
+        y = self._sdpa(q, k, v, position_offset, past_len)
+        y = y.transpose(1, 2).contiguous().view(B, T, C)
+        out = self.resid_dropout(self.proj(y))
+        return (out, shared_kv) if return_kv else out
+
+    def forward(self, x: torch.Tensor, past_kv=None, position_offset: int = 0,
+                return_kv: bool = False, shared_kv=None):
+        """x: (B,T,C). Optional KV-cache path (past_kv/return_kv):
+        - mha/gqa: cache is (k_small, v_small) post-norm/post-RoPE, pre-expansion
+          (GQA caches the shared group heads only).
+        - mla (learned pos): cache is the kv latent sequence (B,T,r).
+        - mtla: cache is the temporally merged latent sequence.
+        shared_kv (CLA follower layers) is the group leader's current K/V
+        (already including this step's tokens); past_kv must then be None.
+        position_offset is the absolute position of x's first token."""
+        B, T, C = x.shape
+        self.last_aux_loss = None
+        self.last_sigreg_loss = None
+        cache_mode = past_kv is not None or return_kv
+        if cache_mode and self.attn_type in ("ssa", "dsa"):
+            raise ValueError(
+                f"KV cache not supported for attn_type={self.attn_type!r} (v1)")
+        if shared_kv is not None:
+            if past_kv is not None:
+                raise ValueError("CLA follower layers do not keep their own KV cache")
+            return self._forward_follower(x, shared_kv, position_offset, return_kv)
+        if self.attn_type == "mla" and getattr(self, "mtla_stride", 1) > 1:
+            return self._forward_mtla(x, past_kv, position_offset, return_kv)
+        if self.attn_type == "mla":
+            if cache_mode and self.pos_type == "rope":
+                raise ValueError(
+                    "MLA KV cache (v1) requires pos_type='learned' "
+                    "(decoupled RoPE not implemented)")
+            q = self.q_up(self.q_down(x)).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
+            kv_lat = self.kv_down(x)
+            self._sigreg_on(kv_lat)
+            if getattr(self, "q_norm", None) is not None:
+                q = self.q_norm(q)
+            all_lat = torch.cat([past_kv, kv_lat], dim=1) if past_kv is not None else kv_lat
+            k, v = self.expand_kv(all_lat)
+            if getattr(self, "k_norm", None) is not None:
+                k = self.k_norm(k)
+            if self.pos_type == "rope" and not cache_mode:
+                q = self._apply_rope(q, 0)
+                k = self._apply_rope(k, 0)
+            past_len = 0 if past_kv is None else past_kv.shape[1]
+            y = self._sdpa(q, k, v, position_offset, past_len)
+            present = all_lat
+        else:
             q = self.q_proj(x).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
-            k, v = self.kv_proj(x).chunk(2, dim=-1)
-            k = k.view(B, T, self.n_kv, self.head_dim).transpose(1, 2)
-            v = v.view(B, T, self.n_kv, self.head_dim).transpose(1, 2)
-            if self.n_kv < self.n_head:  # GQA: share each KV head across its group
+            k_small, v_small = self.kv_proj(x).chunk(2, dim=-1)
+            k_small = k_small.view(B, T, self.n_kv, self.head_dim).transpose(1, 2)
+            v_small = v_small.view(B, T, self.n_kv, self.head_dim).transpose(1, 2)
+            if getattr(self, "q_norm", None) is not None:
+                q = self.q_norm(q)
+                k_small = self.k_norm(k_small)
+            # SIGReg on the tensors that will actually be cached
+            # (post-norm, pre-RoPE, per-group heads for GQA).
+            self._sigreg_on(k_small, v_small)
+            if self.pos_type == "rope":
+                q = self._apply_rope(q, position_offset)
+                k_small = self._apply_rope(k_small, position_offset)
+            if past_kv is not None:
+                pk, pv = past_kv
+                k_all = torch.cat([pk, k_small], dim=2)
+                v_all = torch.cat([pv, v_small], dim=2)
+            else:
+                k_all, v_all = k_small, v_small
+            k, v = k_all, v_all
+            if self.n_kv < self.n_head:  # GQA: expand shared heads per group
                 rep = self.n_head // self.n_kv
                 k = k.repeat_interleave(rep, dim=1)
                 v = v.repeat_interleave(rep, dim=1)
-        self.last_aux_loss = None
-        if getattr(self, "q_norm", None) is not None:
-            q = self.q_norm(q)
-            k = self.k_norm(k)
-        if self.pos_type == "rope":
-            q = self._apply_rope(q)
-            k = self._apply_rope(k)
-        if self.attn_type == "dsa":
-            y = self._dsa_attention(x, q, k, v)
-        elif self.attn_type == "ssa":
-            y = self._ssa_attention(q, k, v)  # (B,H,T,D), mask built causally inside
-        else:
-            # is_causal=True => position t can only attend to positions <= t.
-            # This is the single most important line in the file: remove it and
-            # the model cheats by looking at the answer.
-            y = F.scaled_dot_product_attention(
-                q, k, v,
-                dropout_p=self.attn_dropout.p if self.training else 0.0,
-                is_causal=True,
-            )
+            present = (k_all, v_all)
+            past_len = 0 if past_kv is None else past_kv[0].shape[2]
+            if self.attn_type == "dsa":
+                y = self._dsa_attention(x, q, k, v)
+            elif self.attn_type == "ssa":
+                y = self._ssa_attention(q, k, v)
+            else:
+                y = self._sdpa(q, k, v, position_offset, past_len)
         y = y.transpose(1, 2).contiguous().view(B, T, C)
-        return self.resid_dropout(self.proj(y))
+        out = self.resid_dropout(self.proj(y))
+        return (out, present) if return_kv else out
 
 
 class MLP(nn.Module):
@@ -603,8 +896,22 @@ class Block(nn.Module):
         # AttnRes pseudo-query (learned): scores depth-mixing weights per block.
         self.attn_res_w = nn.Parameter(torch.zeros(cfg.n_embd)) if cfg.attn_residuals else None
 
-    def _forward_inner(self, x):
-        x = x + self.attn(self.ln1(x))
+    def _forward_inner(self, x, past_kv=None, position_offset: int = 0,
+                       return_kv: bool = False, shared_kv=None):
+        h = self.ln1(x)
+        if isinstance(self.attn, CausalSelfAttention):
+            out = self.attn(h, past_kv=past_kv, position_offset=position_offset,
+                            return_kv=return_kv, shared_kv=shared_kv)
+        else:  # KDA recurrent layers: no KV-cache state in v1
+            if past_kv is not None or return_kv:
+                raise ValueError("KV cache not supported for KDA layers (v1)")
+            out = self.attn(h)
+        if return_kv:
+            y, present = out
+            x = x + y
+            x = x + self.mlp(self.ln2(x))
+            return x, present
+        x = x + out
         x = x + self.mlp(self.ln2(x))
         return x
 
@@ -619,10 +926,14 @@ class Block(nn.Module):
             return _ckpt(self._forward_inner, h, use_reentrant=False)
         return self._forward_inner(h)
 
-    def forward(self, x):
-        if self.gradient_checkpointing and self.training:
+    def forward(self, x, past_kv=None, position_offset: int = 0,
+                return_kv: bool = False, shared_kv=None):
+        if (self.gradient_checkpointing and self.training
+                and past_kv is None and not return_kv and shared_kv is None):
             return _ckpt(self._forward_inner, x, use_reentrant=False)
-        return self._forward_inner(x)
+        return self._forward_inner(x, past_kv=past_kv,
+                                   position_offset=position_offset,
+                                   return_kv=return_kv, shared_kv=shared_kv)
 
 
 class NgramEmbedding(nn.Module):
@@ -662,6 +973,29 @@ class NgramEmbedding(nn.Module):
         return self.scale * (self.embedding(bigram) + self.embedding(trigram))
 
 
+class JEPAPredictor(nn.Module):
+    """Two-layer MLP JEPA predictor (I-JEPA-style, arXiv:2301.08243).
+
+    Maps the online context hidden state at position t to a prediction of the
+    EMA target encoder's hidden state at t+jepa_horizon. A learned horizon
+    vector conditions the prediction (single-horizon in v1, kept as a parameter
+    so multi-horizon prediction needs no shape change). No LM head: the loss
+    lives entirely in representation space, never token space.
+    """
+
+    def __init__(self, cfg: GPTConfig):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(cfg.n_embd, cfg.n_embd),
+            nn.GELU(),
+            nn.Linear(cfg.n_embd, cfg.n_embd),
+        )
+        self.horizon_emb = nn.Parameter(torch.zeros(cfg.n_embd))
+
+    def forward(self, h: torch.Tensor) -> torch.Tensor:
+        return self.net(h + self.horizon_emb)
+
+
 class GPT(nn.Module):
     def __init__(self, cfg: GPTConfig):
         super().__init__()
@@ -676,6 +1010,18 @@ class GPT(nn.Module):
         self.ngram_embedding = NgramEmbedding(cfg) if cfg.ngram_vocab_size > 0 else None
         self.drop = nn.Dropout(cfg.dropout)
         self.blocks = nn.ModuleList(Block(cfg, layer_idx=i) for i in range(cfg.n_layer))
+        # CLA (arXiv:2405.12981): leader index per trunk layer (the layer
+        # itself when it leads, or when CLA is off). Followers reuse their
+        # leader's K/V and share its cache entry.
+        if cfg.cla_factor > 1:
+            _leaders, _ = _cla_plan(cfg.n_layer, cfg.cla_factor)
+            self.cla_leader_of, _cur = [], 0
+            for i in range(cfg.n_layer):
+                if i in _leaders:
+                    _cur = i
+                self.cla_leader_of.append(_cur)
+        else:
+            self.cla_leader_of = list(range(cfg.n_layer))
         # MTP (multi-token prediction): one extra block per extra-token depth.
         # Depth d consumes [prev_hidden || embed(token_{t+d})] and predicts
         # token_{t+d+1}; embedding + LM head + final norm stay shared.
@@ -683,6 +1029,17 @@ class GPT(nn.Module):
             Block(cfg, layer_idx=cfg.n_layer + i) for i in range(cfg.mtp_depth))
         self.mtp_proj = nn.Linear(2 * cfg.n_embd, cfg.n_embd, bias=False)
         self.ln_f = _make_norm(cfg)
+        # JEPA (training-only): predictor is a normal module (init below);
+        # the EMA target encoder is deep-copied from the online trunk AFTER
+        # init so it starts identical to the online encoder (I-JEPA recipe).
+        self._jepa_use_target = cfg.jepa_weight > 0 and cfg.jepa_loss != "stp"
+        self.jepa_predictor = JEPAPredictor(cfg) if self._jepa_use_target else None
+        self.jepa_target_embedding = None
+        self.jepa_target_pos_embedding = None
+        self.jepa_target_blocks = None
+        self.jepa_target_ln = None
+        self.last_jepa_loss = None
+        self.last_sigreg_kv_loss = None
         # LM head, weight-tied to token embedding (same tensor, not a copy).
         self.lm_head = nn.Linear(cfg.n_embd, cfg.vocab_size, bias=False)
         self.lm_head.weight = self.token_embedding.weight
@@ -690,18 +1047,87 @@ class GPT(nn.Module):
         for mod in self.modules():  # KDA decay starts near 1 (long memory), not 0.5
             if isinstance(mod, KDAAttention):
                 mod.alpha_proj.bias.data.fill_(3.0)
+        if self.jepa_predictor is not None:
+            self.jepa_target_embedding = copy.deepcopy(self.token_embedding)
+            self.jepa_target_pos_embedding = (
+                copy.deepcopy(self.pos_embedding) if self.pos_embedding is not None else None)
+            self.jepa_target_blocks = nn.ModuleList(
+                copy.deepcopy(b) for b in self.blocks)
+            self.jepa_target_ln = copy.deepcopy(self.ln_f)
+            for p in self._jepa_target_modules_parameters():
+                p.requires_grad_(False)
 
     def enable_gradient_checkpointing(self):
         for block in self.blocks:
             block.gradient_checkpointing = True
         for block in self.mtp_blocks:
             block.gradient_checkpointing = True
+        if self.jepa_target_blocks is not None:
+            for block in self.jepa_target_blocks:
+                block.gradient_checkpointing = True
 
     def disable_gradient_checkpointing(self):
         for block in self.blocks:
             block.gradient_checkpointing = False
         for block in self.mtp_blocks:
             block.gradient_checkpointing = False
+        if self.jepa_target_blocks is not None:
+            for block in self.jepa_target_blocks:
+                block.gradient_checkpointing = False
+
+    def _jepa_target_modules_parameters(self):
+        """Target-encoder params (frozen; updated only by EMA, never by Adam)."""
+        params = []
+        params.extend(self.jepa_target_embedding.parameters())
+        if self.jepa_target_pos_embedding is not None:
+            params.extend(self.jepa_target_pos_embedding.parameters())
+        params.extend(self.jepa_target_blocks.parameters())
+        params.extend(self.jepa_target_ln.parameters())
+        return list(params)
+
+    def _jepa_target_hidden(self, idx: torch.Tensor) -> torch.Tensor:
+        """EMA target-encoder hidden states (B,T,C) for the full sequence.
+
+        Causal trunk: position t's target depends only on tokens <= t, so the
+        target at t+horizon is a legitimate future-latent label for position t.
+        Runs in eval mode under no_grad (no dropout, no MoE bias nudges)."""
+        self.jepa_target_blocks.eval()
+        if self.jepa_target_pos_embedding is not None:
+            self.jepa_target_pos_embedding.eval()
+        x = self.jepa_target_embedding(idx)
+        if self.jepa_target_pos_embedding is not None:
+            x = x + self.jepa_target_pos_embedding(
+                torch.arange(idx.shape[1], device=idx.device))
+        for block in self.jepa_target_blocks:
+            x = block(x)
+        return self.jepa_target_ln(x)
+
+    @torch.no_grad()
+    def update_jepa_target(self, momentum: float | None = None):
+        """EMA-update the JEPA target encoder toward the online trunk.
+
+        Call once after each optimizer step (train.py does). No-op when JEPA
+        is off. momentum=None uses cfg.jepa_momentum; 0 copies online exactly,
+        values near 1 make the target a slow-moving average (I-JEPA recipe:
+        stop-gradient + EMA asymmetry prevents representation collapse)."""
+        if self.jepa_predictor is None:
+            return
+        m = self.cfg.jepa_momentum if momentum is None else momentum
+        online_groups = [self.token_embedding, self.ln_f]
+        target_groups = [self.jepa_target_embedding, self.jepa_target_ln]
+        if self.pos_embedding is not None:
+            online_groups.append(self.pos_embedding)
+            target_groups.append(self.jepa_target_pos_embedding)
+        online_groups.append(self.blocks)
+        target_groups.append(self.jepa_target_blocks)
+        for online, target in zip(online_groups, target_groups):
+            for p_online, p_target in zip(online.parameters(), target.parameters()):
+                p_target.mul_(m).add_(p_online.detach(), alpha=1.0 - m)
+            for b_online, b_target in zip(online.buffers(), target.buffers()):
+                if b_online.is_floating_point():
+                    b_target.mul_(m).add_(b_online.detach(), alpha=1.0 - m)
+                else:
+                    b_target.copy_(b_online)
 
     @staticmethod
     def _init_weights(module: nn.Module):
@@ -712,6 +1138,13 @@ class GPT(nn.Module):
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
+    def _sigreg_kv_loss(self):
+        """Mean SIGReg-on-KV loss over attention modules that recorded one
+        this forward (None when sigreg_kv_weight=0 / eval)."""
+        losses = [m.last_sigreg_loss for m in self.modules()
+                  if isinstance(m, CausalSelfAttention) and m.last_sigreg_loss is not None]
+        return torch.stack(losses).mean() if losses else None
+
     def _dsa_aux_loss(self):
         """Mean DSA indexer KL aux loss over all DSA attention modules that
         ran in this forward (None when attn_type is not dsa/hybrid_dsa)."""
@@ -720,34 +1153,70 @@ class GPT(nn.Module):
         return torch.stack(losses).mean() if losses else None
 
     def forward(self, idx: torch.Tensor, targets: torch.Tensor | None = None,
-                return_aux: bool = False):
+                return_aux: bool = False, kv_cache=None, position_offset: int = 0,
+                return_kv: bool = False, ngram_emb: torch.Tensor | None = None):
         """Main next-token logits (+ loss). If mtp_depth>0 and targets given,
         loss also includes mtp_weight * mean(aux losses for t+2, t+3, ...).
         return_aux=True also returns the list of auxiliary logits (tests /
-        future speculative decoding; generate() ignores them for now)."""
+        future speculative decoding; generate() ignores them for now).
+        KV-cache decode: pass kv_cache (list aligned with self.blocks, from a
+        previous return_kv=True call) + position_offset of idx's first token;
+        return_kv=True appends the updated cache list as third return value
+        (mutually exclusive with return_aux). ngram_emb precomputes the
+        n-gram embedding for single-token cached steps (see generate_cached)."""
         B, T = idx.shape
+        if return_aux and return_kv:
+            raise ValueError("return_aux and return_kv are mutually exclusive (v1)")
+        if (kv_cache is not None or return_kv) and self.cfg.attn_residuals:
+            raise ValueError("KV cache + AttnRes not supported (v1)")
         if T > self.cfg.block_size:
             raise ValueError(
                 f"sequence length {T} exceeds block_size {self.cfg.block_size}"
             )
         x = self.token_embedding(idx)
         if self.pos_embedding is not None:
-            pos = torch.arange(T, device=idx.device)
+            pos = torch.arange(position_offset, position_offset + T, device=idx.device)
             x = x + self.pos_embedding(pos)  # (B, T, C)
         x = self.drop(x)
+        presents: list = []
         if self.cfg.attn_residuals:
             histories = [x]
             for block in self.blocks:
                 x = block.forward_with_context(histories)
                 histories.append(x)
         else:
+            cache_mode = kv_cache is not None or return_kv
+            cla = self.cfg.cla_factor > 1
             for i, block in enumerate(self.blocks):
-                x = block(x)
+                if cache_mode or cla:
+                    leader_i = self.cla_leader_of[i]
+                    follower = cla and leader_i != i
+                    # Followers take no past of their own: the leader's updated
+                    # cache entry already contains this step's K/V, and is the
+                    # object the follower returns (shared cache entry).
+                    past_i = (kv_cache[i] if (kv_cache is not None and not follower)
+                              else None)
+                    shared = presents[leader_i] if follower else None
+                    x, pres_i = block(x, past_kv=past_i,
+                                      position_offset=position_offset,
+                                      return_kv=True, shared_kv=shared)
+                    presents.append(pres_i)
+                else:
+                    x = block(x)
                 if i == 0 and self.ngram_embedding is not None:
-                    x = x + self.ngram_embedding(idx)
+                    if ngram_emb is not None:
+                        x = x + ngram_emb
+                    elif T > 1 or position_offset == 0:
+                        x = x + self.ngram_embedding(idx)
+                    else:
+                        raise ValueError(
+                            "cached single-token step requires ngram_emb "
+                            "precomputed on the full idx (see generate_cached)")
         hidden = self.ln_f(x)
         logits = self.lm_head(hidden)  # (B, T, vocab_size)
         loss = None
+        self.last_jepa_loss = None
+        self.last_sigreg_kv_loss = None
         aux_logits: list[torch.Tensor] = []
         if targets is not None:
             loss = F.cross_entropy(
@@ -773,34 +1242,125 @@ class GPT(nn.Module):
                         logits_d[:, :T - depth].reshape(-1, logits_d.size(-1)),
                         labels_d.reshape(-1)))
                 loss = loss + self.cfg.mtp_weight * torch.stack(aux_losses).mean()
+            self.last_jepa_loss = None
+            if self.cfg.jepa_weight > 0 and self.cfg.jepa_loss == "stp" and T > 2:
+                # Semantic Tube Prediction (arXiv:2602.22617), consecutive-
+                # triple form: adjacent hidden-state steps should point the
+                # same way (locally linear trajectory / geodesic). Paper uses
+                # random s<r<t triples; consecutive triples are its τ→1 case.
+                steps = hidden[:, 1:] - hidden[:, :-1]          # (B,T-1,C)
+                cos = F.cosine_similarity(steps[:, 1:], steps[:, :-1], dim=-1)
+                jepa_loss = (1.0 - cos).mean()
+                self.last_jepa_loss = jepa_loss
+                loss = loss + self.cfg.jepa_weight * jepa_loss
+            elif self.jepa_predictor is not None and T > self.cfg.jepa_horizon:
+                # JEPA latent prediction: predictor(hidden_t) -> EMA-target
+                # hidden_{t+horizon}. Target is stop-gradient (frozen EMA
+                # encoder, no_grad); loss is in representation space only.
+                # Sequences too short for the horizon skip the term (None).
+                h = self.cfg.jepa_horizon
+                with torch.no_grad():
+                    target_hidden = self._jepa_target_hidden(idx)
+                pred = self.jepa_predictor(hidden[:, :-h])
+                tgt = target_hidden[:, h:].detach()
+                if self.cfg.jepa_loss == "cosine":
+                    jepa_loss = (1.0 - F.cosine_similarity(pred, tgt, dim=-1)).mean()
+                elif self.cfg.jepa_loss == "mse":
+                    jepa_loss = F.mse_loss(pred, tgt)
+                else:
+                    jepa_loss = F.smooth_l1_loss(pred, tgt)
+                self.last_jepa_loss = jepa_loss
+                loss = loss + self.cfg.jepa_weight * jepa_loss
             dsa_aux = self._dsa_aux_loss()
             if dsa_aux is not None and self.cfg.dsa_aux_weight > 0:
                 loss = loss + self.cfg.dsa_aux_weight * dsa_aux
+            sigreg_aux = self._sigreg_kv_loss()
+            self.last_sigreg_kv_loss = sigreg_aux
+            if sigreg_aux is not None and self.cfg.sigreg_kv_weight > 0:
+                loss = loss + self.cfg.sigreg_kv_weight * sigreg_aux
+        if return_kv:
+            return logits, loss, presents
         if return_aux:
             return logits, loss, aux_logits
         return logits, loss
 
+    @staticmethod
+    def _sample_next(logits_row, temperature=1.0, top_k=None, top_p=None, generator=None):
+        """Sample one token from (B, vocab) logits (shared by generate paths)."""
+        logits = logits_row / max(temperature, 1e-8)
+        if top_k is not None:
+            v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
+            logits[logits < v[:, [-1]]] = -float("inf")
+        if top_p is not None:
+            probs = F.softmax(logits, dim=-1)
+            sorted_probs, sorted_idx = torch.sort(probs, descending=True)
+            cum = torch.cumsum(sorted_probs, dim=-1)
+            mask = cum - sorted_probs > top_p  # keep the token that crosses top_p
+            sorted_probs[mask] = 0.0
+            probs = torch.zeros_like(probs).scatter(-1, sorted_idx, sorted_probs)
+            logits = torch.log(probs.clamp_min(1e-12))
+        probs = F.softmax(logits, dim=-1)
+        return torch.multinomial(probs, num_samples=1, generator=generator)
+
     @torch.no_grad()
     def generate(self, idx, max_new_tokens, temperature=1.0, top_k=None, top_p=None, generator=None):
-        """Sample autoregressively. idx: (B, T) long tensor on the model's device."""
+        """Sample autoregressively (full recompute each step).
+        idx: (B, T) long tensor on the model's device."""
         self.eval()
         for _ in range(max_new_tokens):
             idx_cond = idx[:, -self.cfg.block_size:]
             logits, _ = self(idx_cond)
-            logits = logits[:, -1, :] / max(temperature, 1e-8)
-            if top_k is not None:
-                v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
-                logits[logits < v[:, [-1]]] = -float("inf")
-            if top_p is not None:
-                probs = F.softmax(logits, dim=-1)
-                sorted_probs, sorted_idx = torch.sort(probs, descending=True)
-                cum = torch.cumsum(sorted_probs, dim=-1)
-                mask = cum - sorted_probs > top_p  # keep the token that crosses top_p
-                sorted_probs[mask] = 0.0
-                sorted_idx = sorted_idx  # silence linters; order restored below via scatter
-                probs = torch.zeros_like(probs).scatter(-1, sorted_idx, sorted_probs)
-                logits = torch.log(probs.clamp_min(1e-12))
-            probs = F.softmax(logits, dim=-1)
-            nxt = torch.multinomial(probs, num_samples=1, generator=generator)
+            nxt = self._sample_next(logits[:, -1, :], temperature, top_k, top_p, generator)
             idx = torch.cat([idx, nxt], dim=1)
         return idx
+
+    @torch.no_grad()
+    def generate_cached(self, idx, max_new_tokens, temperature=1.0, top_k=None,
+                          top_p=None, generator=None):
+        """Sample autoregressively with an incremental KV cache (v1).
+
+        Supported: effective attn mha/gqa/mla (incl. MTLA), any pos_type for
+        mha/gqa, learned-only for mla. Total length is capped at block_size
+        (no eviction/sliding window in v1) — generation stops at the cap.
+        A prompt longer than the cap is trimmed to its last block_size-1
+        tokens for the cached prefill (positions restart, as in generate's
+        truncated-window forwards)."""
+        eff_types = {getattr(b.attn, "attn_type", None) for b in self.blocks}
+        if not eff_types <= {"mha", "gqa", "mla"}:
+            raise ValueError(
+                f"KV-cache generation not supported for attn types "
+                f"{sorted(t for t in eff_types if t)} (v1: mha/gqa/mla)")
+        if "mla" in eff_types and self.cfg.pos_type == "rope":
+            raise ValueError(
+                "MLA KV-cache generation requires pos_type='learned' in v1 "
+                "(decoupled RoPE not implemented)")
+        if self.cfg.block_size < 2:
+            raise ValueError("generate_cached needs block_size >= 2")
+        self.eval()
+        if idx.shape[1] == 0:
+            raise ValueError("generate_cached needs at least one prompt token")
+        if max_new_tokens <= 0:
+            return idx
+        max_total = self.cfg.block_size
+        prefill_len = min(idx.shape[1], max_total - 1)
+        prefill = idx[:, idx.shape[1] - prefill_len:]
+        logits, _, cache = self(prefill, kv_cache=None, position_offset=0,
+                                return_kv=True)
+        out = idx
+        pos = prefill_len  # absolute position of the next token to sample
+        next_logits = logits[:, -1, :]
+        for step in range(max_new_tokens):
+            if pos >= max_total:
+                break
+            nxt = self._sample_next(next_logits, temperature, top_k, top_p, generator)
+            out = torch.cat([out, nxt], dim=1)
+            if step == max_new_tokens - 1:
+                break
+            ng_emb = None
+            if self.ngram_embedding is not None:
+                ng_emb = self.ngram_embedding(out)[:, -1:]
+            logits, _, cache = self(nxt, kv_cache=cache, position_offset=pos,
+                                    return_kv=True, ngram_emb=ng_emb)
+            pos += 1
+            next_logits = logits[:, -1, :]
+        return out

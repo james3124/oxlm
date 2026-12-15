@@ -13,6 +13,7 @@ A from-scratch GPT in PyTorch, built in phases. See [`PLAN.md`](PLAN.md) for the
 | 2c. Tokenizer research | ✅ done | `TOKENIZER_DESIGN.md` — frontier designs (Llama 3, Tekken, o200k, SuperBPE, PickyBPE) + our v2 spec; `scripts/audit_tokenizer.py` |
 | 2d. BPE v3 | ✅ trained | `oxlm/tokenizer_v3.py` — PickyBPE pruning + SuperBPE superwords (paragraph units), event-replay encoding; `tokenizer/shakespeare_bpe_v3.json` = **4.09 chars/token** (v2: 3.53), 216 removals, 541 superwords; `scripts/vocab_sweep.py` (bits-per-byte sweep); tests |
 | 3. Rust code corpus | 🟡 build+dedup+tokenizer+packing done | `scripts/build_rust_corpus.py` → `data/code_corpus/` (65.7MB) → `scripts/near_dedup.py` → `data/code_corpus_dedup/` (63MB, 5,274 docs) → code BPE **16k** trained+bundled (held-out 2.93–3.45 ch/tok vs Shakespeare 1.49–1.71) → `scripts/pack_corpus.py` → packed shards (**18.46M tokens**, `train.py --data-bin` verified); see `docs/PHASE3_RUST_CORPUS.md`. Remaining: decontamination vs code evals, v3-code tokenizer comparison, first code-pretrain config |
+| R. Rust rebuild | ✅ full parity | whole toolkit reimplemented in Rust on candle (`crates/*` + `oxlm` binary, 19 subcommands); Python frozen as oracle; see **Rust build** section below and `docs/superpowers/plans/2026-12-14-rust-rebuild.md` |
 | 3+. Data / pretrain / SFT / serving | ⬜ later | see PLAN.md |
 
 ## Layout
@@ -136,6 +137,30 @@ python3 -m oxlm.train ... --attn-type ssa --ssa-block-size 16 --ssa-topk-blocks 
     --ssa-local-window 32 --ssa-sinks 4
 ```
 
+### KV-cache / inference-speed options (all default off = unchanged baseline)
+
+```bash
+# Incremental KV-cache decode (mha/gqa/mla; --use-kv-cache on generate.py)
+python3 -m oxlm.generate --checkpoint checkpoints/run.pt --prompt "ROMEO:" \
+    --tokens 300 --use-kv-cache
+
+# MTLA (arXiv:2505.13544): merge adjacent MLA latents in the cache (stride s;
+# MLA + learned positions only). Train/inference use the same stride-aware mask.
+python3 -m oxlm.train ... --attn-type mla --mtla-stride 2
+
+# SIGReg-on-KV (arXiv:2607.17019): Epps-Pulley normality regularizer on cached
+# K/V (or MLA latents), weight ~0.01; keeps quantized caches well-behaved.
+python3 -m oxlm.train ... --sigreg-kv-weight 0.01 --sigreg-kv-projections 128
+
+# Cross-Layer Attention (arXiv:2405.12981): consecutive layer groups share one
+# KV projection (MHA/GQA only); --cla-factor 2 halves KV cache entries.
+python3 -m oxlm.train ... --attn-type gqa --n-kv-heads 1 --cla-factor 2
+```
+
+Tests: `.venv/bin/python -m unittest tests.test_kv_cache_mtla -v` (cached-decode
+parity for MHA/GQA/MLA, RoPE offsets, MTLA train↔decode equivalence,
+SIGReg-on-KV loss decomposition, CLA sharing/cache/export rules).
+
 Tests: `.venv/bin/python -m unittest tests.test_deepseek_arch -v` (GQA/MLA/MoE-bias-rotation/MTP loss-decomposition + causality).
 
 ## Use as a package (for other people)
@@ -166,6 +191,69 @@ Bundled today: `code_bpe_v2_8k.json` (8k vocab trained on the Rust code corpus, 
 - HF Hub: upload the tokenizer JSON as `tokenizer.json` to repo `oxlm/code-bpe-16k`; `load_tokenizer("oxlm/code-bpe-16k")` then works for anyone with `oxlm[hub]`.
 
 Verified locally: editable install + import from outside the repo, wheel contains `oxlm/data/*.json`, round-trip encode/decode of Rust code.
+
+## Rust build (full-parity port)
+
+The whole toolkit is reimplemented in Rust on [candle](https://github.com/huggingface/candle)
+(`crates/oxlm-tokenizer`, `oxlm-model`, `oxlm-data`, `oxlm-train`, and the `oxlm` binary).
+The Python code above stays frozen as the behavioral oracle; the Rust port is the
+future replacement and is parked for now (CPU-only, not yet the Kaggle GPU path).
+
+```bash
+# aarch64 hosts need the fp16 target feature for candle's GEMM asm:
+RUSTFLAGS="-C target-feature=+fp16" cargo build --release   # x86_64: plain cargo build
+RUSTFLAGS="-C target-feature=+fp16" cargo test --workspace
+
+./target/release/oxlm check-env
+./target/release/oxlm train --steps 200
+./target/release/oxlm generate --checkpoint checkpoints/tiny.pt --prompt "once upon"
+./target/release/oxlm sft --checkpoint ck.pt --tokenizer-path tokenizer/bpe.json --data sft.jsonl --out sft_out.pt
+./target/release/oxlm export-hf --checkpoint ck.pt --out exports/ck-hf
+./target/release/oxlm --help   # 19 subcommands, one per Python entry point
+```
+
+Tokenizer JSON files, `configs/*.json`, packed shard formats, and the SFT/GRPO
+data contracts are byte-compatible in both directions; encode/decode outputs
+are pinned against the Python oracle in `crates/*/tests/`.
+
+### Checkpoints
+
+Rust checkpoints are native safetensors: `<prefix>.safetensors` (weights, Python
+`state_dict` key names) + `<prefix>.json` (config/tokenizer/step/best_val/optimizer
+meta) + optional `<prefix>.optim.safetensors`. `--out`/`--checkpoint`/`--resume`
+treat the path as a prefix (a trailing `.pt`/`.safetensors` is stripped), and the
+best-val copy is `<stem>_best.*`. Legacy torch `.pt` checkpoints are converted with
+the bridge: `python scripts/pt_to_safetensors.py in.pt out_prefix` (then load
+`out_prefix` in Rust). Torch pickles are never read natively by Rust.
+
+### Deviations from Python
+
+Documented, deliberate differences (everything else is behavior-pinned by tests):
+
+- **CPU-only build.** `--device cuda|mps`, `--amp-dtype bf16|fp16`, `--threads`,
+  `--distributed`, `--compile` are accepted with a startup warning; training runs
+  f32 on CPU. No GradScaler is needed in f32.
+- **`--grad-checkpoint`** is accepted with a warning: candle recomputes activations
+  anyway; the memory-saver semantics differ from torch's checkpoint().
+- **RNG streams differ** (rand/StdRng vs torch's MT19937 + torch generators): same
+  seeds/shapes, different sequences. SFT epoch shuffling is a deterministic
+  Fisher-Yates (same example multiset per epoch); GRPO problem selection uses
+  sequential weighted sampling without replacement (same distribution as
+  `torch.multinomial`). Exact step-for-step loss equality is not required or claimed;
+  eval-loss bands and greedy-decode agreement are the parity criteria.
+- **Hashing.** `near_dedup` uses BLAKE2b-64 and matches Python exactly.
+  `decontaminate` used Python's per-process salted `hash()` for doc signatures, so
+  its *decisions* can't be reproduced bit-for-bit across implementations; the
+  n-gram overlap logic itself is ported exactly.
+- **`vocab-sweep --proxy-steps`** trains the proxy GPT natively (no `.venv`
+  subprocess); BPB conversion is identical.
+- **`export-hf`** writes `model.safetensors` + `config.json` + `oxlm_tokenizer.json`
+  directly (no transformers dependency); `AutoModelForCausalLM.from_pretrained`
+  loads it, `tie_word_embeddings` covers `lm_head`.
+- **`check-env`** prints the Rust toolchain + candle version where Python prints
+  Python + torch.
+- **HF-export parity scope** matches Python: modern configs only (RMSNorm/RoPE/
+  SwiGLU, MHA/GQA); MLA/MoE/MTP/legacy configs are rejected with the same errors.
 
 ## Notes / next steps
 

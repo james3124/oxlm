@@ -1,5 +1,13 @@
 # Build Your Own LLM — Execution Plan
 
+> **Status note (2026-12-14):** the toolkit has been rebuilt in Rust (candle,
+> CPU-only) and pinned to the Python implementation by oracle tests. Python
+> remains the reference and the active training stack — the Kaggle GPU runs
+> use it — while the Rust port is parked as the future runnable. See the repo
+> README ("Rust build") and `docs/superpowers/plans/2026-12-14-rust-rebuild.md`
+> for the port plan and documented deviations. The phases below still describe
+> the roadmap.
+
 **Workspace:** `/home/Project/Oxlm` (currently empty — greenfield)
 **Goal:** Train, fine-tune, evaluate, and serve your own LLM, in stages you can actually finish solo.
 

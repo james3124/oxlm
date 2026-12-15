@@ -41,6 +41,10 @@ def build_hf_state_dict(model: GPT) -> dict:
         raise ValueError("HF export does not support MoE checkpoints")
     if cfg.mtp_depth > 0:
         raise ValueError("HF export does not support MTP checkpoints (aux weights would be dropped)")
+    if cfg.cla_factor > 1:
+        raise ValueError(
+            "HF export does not support Cross-Layer Attention checkpoints "
+            "(followers have no per-layer KV projection to map)")
 
     sd = strip_state_prefixes(model.state_dict())
     hd = cfg.n_embd // cfg.n_head

@@ -81,6 +81,24 @@ def parse_args():
     p.add_argument("--q-latent-dim", type=int, default=None)
     p.add_argument("--mtp-depth", type=int, default=None)
     p.add_argument("--mtp-weight", type=float, default=None)
+    p.add_argument("--jepa-weight", type=float, default=None,
+                   help="JEPA latent aux-loss weight (0/absent = off)")
+    p.add_argument("--jepa-horizon", type=int, default=None,
+                   help="JEPA: predict target-encoder hidden at t+horizon")
+    p.add_argument("--jepa-momentum", type=float, default=None,
+                   help="JEPA EMA decay for target encoder (default 0.996)")
+    p.add_argument("--jepa-loss", default=None, choices=["smooth_l1", "cosine", "mse", "stp"],
+                   help="JEPA latent-space loss (default smooth_l1)")
+    p.add_argument("--sigreg-kv-weight", type=float, default=None,
+                   help="SIGReg-on-KV aux-loss weight (arXiv:2607.17019; 0/absent = off)")
+    p.add_argument("--sigreg-kv-projections", type=int, default=None,
+                   help="SIGReg sketch projections per step (default 128)")
+    p.add_argument("--mtla-stride", type=int, default=None,
+                   help="MTLA temporal KV compression stride (arXiv:2505.13544; "
+                        "MLA-only, 1 = off)")
+    p.add_argument("--cla-factor", type=int, default=None,
+                   help="Cross-Layer Attention group size (arXiv:2405.12981; "
+                        "MHA/GQA-only, 1 = off)")
     p.add_argument("--moe-experts", type=int, default=None)
     p.add_argument("--moe-topk", type=int, default=None)
     p.add_argument("--moe-shared-experts", type=int, default=None)
@@ -219,6 +237,14 @@ def main():
         q_latent_dim=arch("q_latent_dim", args.q_latent_dim, None),
         mtp_depth=arch("mtp_depth", args.mtp_depth, 0),
         mtp_weight=arch("mtp_weight", args.mtp_weight, 0.3),
+        jepa_weight=arch("jepa_weight", args.jepa_weight, 0.0),
+        jepa_horizon=arch("jepa_horizon", args.jepa_horizon, 4),
+        jepa_momentum=arch("jepa_momentum", args.jepa_momentum, 0.996),
+        jepa_loss=arch("jepa_loss", args.jepa_loss, "smooth_l1"),
+        sigreg_kv_weight=arch("sigreg_kv_weight", args.sigreg_kv_weight, 0.0),
+        sigreg_kv_projections=arch("sigreg_kv_projections", args.sigreg_kv_projections, 128),
+        mtla_stride=arch("mtla_stride", args.mtla_stride, 1),
+        cla_factor=arch("cla_factor", args.cla_factor, 1),
         moe_experts=arch("moe_experts", args.moe_experts, 0),
         moe_topk=arch("moe_topk", args.moe_topk, 2),
         moe_shared_experts=arch("moe_shared_experts", args.moe_shared_experts, 1),
@@ -243,11 +269,17 @@ def main():
         qk_norm=arch("qk_norm", args.qk_norm, False),
     )
     model = GPT(cfg).to(device)
-    n_params = sum(p.numel() for p in model.parameters())
-    print(f"model: {n_params/1e6:.2f}M params | layers={cfg.n_layer} "
+    n_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    n_total = sum(p.numel() for p in model.parameters())
+    print(f"model: {n_params/1e6:.2f}M trainable params ({n_total/1e6:.2f}M total incl. "
+          f"frozen JEPA target) | layers={cfg.n_layer} "
           f"heads={cfg.n_head} embd={cfg.n_embd} block={cfg.block_size}")
     print(f"arch : attn={cfg.attn_type} kv_heads={cfg.n_kv_heads} "
           f"kv_latent={cfg.kv_latent_dim} mtp_depth={cfg.mtp_depth} (w={cfg.mtp_weight}) "
+          f"jepa_weight={cfg.jepa_weight} jepa_horizon={cfg.jepa_horizon} "
+          f"jepa_momentum={cfg.jepa_momentum} jepa_loss={cfg.jepa_loss} "
+          f"sigreg_kv_w={cfg.sigreg_kv_weight} (m={cfg.sigreg_kv_projections}) "
+          f"mtla_stride={cfg.mtla_stride} cla_factor={cfg.cla_factor} "
           f"moe_experts={cfg.moe_experts} topk={cfg.moe_topk} shared={cfg.moe_shared_experts}")
 
     is_cuda = str(device).startswith("cuda")
@@ -375,6 +407,7 @@ def main():
             torch.nn.utils.clip_grad_norm_(model.parameters(), clip)
         scaler.step(opt)
         scaler.update()
+        core_model.update_jepa_target()  # EMA target step (no-op when JEPA off)
 
     if dist_info["is_main"]:
         save_ckpt(args.out, args.steps)
