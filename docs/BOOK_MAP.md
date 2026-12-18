@@ -75,7 +75,7 @@ The existing `checkpoints/tiny_best.pt` is at step 0, not a verified long-pretra
 
 ## Colab notebook
 
-The notebook is at `notebooks/oxlm_colab.ipynb`. It clones GitHub and downloads Tiny Shakespeare automatically. Its current 200-step setting is only a smoke test and should not be used to judge whether the model works.
+The notebook is at `notebooks/oxlm_colab.ipynb`. It clones GitHub and downloads Tiny Shakespeare automatically. It now includes an explicit from-scratch pretraining stage (`STEPS = 2000`) followed by cyber-security SFT fine-tuning. Short runs are still only smoke tests; use a larger corpus and more steps for production-quality generations.
 
 ## Verification limitation
 
